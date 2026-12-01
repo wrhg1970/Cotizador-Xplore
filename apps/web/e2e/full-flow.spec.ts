@@ -76,6 +76,7 @@ test('full flow: login, quote, authorize, send and win', async ({ browser, page 
 
   // 5. Quoter records the send.
   await quo.reload();
+  await quo.getByRole('button', { name: 'Solo registrar el envío' }).click();
   await quo.getByLabel('Enviada a').fill('direccion@colegio.example');
   await quo.getByLabel('Medio').selectOption({ label: 'Correo' });
   await quo.getByRole('button', { name: 'Registrar envío al cliente' }).click();

@@ -57,6 +57,7 @@ test('quoter creates a school link; the school opens it without an account; revo
   await ctx.addCookies([quoter.cookie]);
   const page = await ctx.newPage();
   await page.goto(`/cotizaciones/${version.id}`);
+  await page.getByText('Liga para compartir').click();
   const links = page.getByRole('region', { name: 'Liga para el colegio' });
   await links.getByLabel('Vigencia (días)').fill('7');
   await links.getByRole('button', { name: 'Crear liga' }).click();
@@ -73,6 +74,7 @@ test('quoter creates a school link; the school opens it without an account; revo
   await expect(school).toHaveURL(url);
 
   await page.reload();
+  await page.getByText('Liga para compartir').click();
   await expect(links.getByText(/Vigente hasta .* · 1 vista/)).toBeVisible();
   await links.getByRole('button', { name: 'Revocar' }).click();
   await expect(links.getByText(/Revocada/)).toBeVisible();
