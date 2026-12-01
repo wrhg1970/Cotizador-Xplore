@@ -159,6 +159,11 @@ export function ProposalView({
               'Por definir'
             )}
           </p>
+          {p.pricePerParticipantMxn && p.saleCurrency !== 'MXN' && (
+            <p className="muted">
+              ≈ {thousands(p.pricePerParticipantMxn)} MXN aproximado, al tipo de cambio del día de hoy
+            </p>
+          )}
         </div>
         <div className="pv-price-aside">
           <div>
