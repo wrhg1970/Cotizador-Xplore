@@ -72,6 +72,12 @@ export interface Proposal {
 export const tripDays = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 
+// "EUR" → "euros", "USD" → "dólares estadounidenses".
+const currencyName = (code: string) =>
+  new Intl.NumberFormat('es', { style: 'currency', currency: code, currencyDisplay: 'name' })
+    .formatToParts(2)
+    .find((x) => x.type === 'currency')?.value ?? code;
+
 const brandColor = (c: string | null) => (c && HEX.test(c) ? c : undefined);
 
 /** Client-facing proposal body, shared by the preview, the PDF (print) and the school's link. */
@@ -153,6 +159,11 @@ export function ProposalView({
               'Por definir'
             )}
           </p>
+          {p.pricePerParticipantMxn && p.saleCurrency !== 'MXN' && (
+            <p className="muted">
+              ≈ {thousands(p.pricePerParticipantMxn)} MXN aproximado, al tipo de cambio del día de hoy
+            </p>
+          )}
         </div>
         <div className="pv-price-aside">
           <div>
@@ -368,7 +379,9 @@ export function ProposalView({
       <section>
         <h2>Vigencia y condiciones</h2>
         <p className="pv-cond">
-          Propuesta válida hasta el {fmtDate(p.validUntil)}.
+          Propuesta válida hasta el {fmtDate(p.validUntil)}. El monto está en {currencyName(p.saleCurrency)}.
+          {p.saleCurrency !== 'MXN' &&
+            ' El monto expresado en pesos mexicanos es aproximado a un tipo de cambio del día de hoy.'}
           {p.assumptions && (
             <>
               {'\n\n'}
