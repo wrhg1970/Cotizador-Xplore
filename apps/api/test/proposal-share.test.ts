@@ -119,6 +119,15 @@ describe('school share link', () => {
     await share(c.adminA, id, { days: 7 }).expect(201);
   });
 
+  it('names the commercial executive chosen in the request team as the school contact', async () => {
+    const id = await approvedVersion();
+    const advisor = await prisma.user.findFirstOrThrow({ where: { email: emails.advisor } });
+    await prisma.requestMember.create({ data: { requestId, userId: advisor.id, kind: 'COMMERCIAL' } });
+    const s = (await share(c.quoter, id, { days: 10 }).expect(201)).body;
+    const p = (await open(s.token).expect(200)).body;
+    expect(p.contact).toMatchObject({ email: emails.advisor, name: advisor.name });
+  });
+
   it('opens without a session, shows no costs or ids, counts views, and keeps the token out of the DB and log', async () => {
     const id = await approvedVersion();
     const s = (await share(c.quoter, id, { days: 10 }).expect(201)).body;

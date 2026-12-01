@@ -173,15 +173,24 @@ function flightOf(v: Pick<QuoteVersion, 'flight'>) {
 
 export type ProposalContact = { name: string | null; email: string | null; office: string | null };
 
-/** Who the school talks to: the request's executive (or whoever asked for it) and their office. */
+/**
+ * Who the school talks to: the commercial executive chosen in the request's team (Will, 2026-12-01),
+ * else the assignee, else whoever asked for it; plus the request's office.
+ */
 export async function proposalContact(prisma: PrismaClient, r: TravelRequest): Promise<ProposalContact> {
-  const [office, user] = await Promise.all([
+  const [office, commercial] = await Promise.all([
     prisma.office.findUnique({ where: { id: r.officeId }, select: { name: true } }),
-    prisma.user.findUnique({
-      where: { id: r.assigneeId ?? r.requesterId },
-      select: { name: true, email: true },
+    prisma.requestMember.findFirst({
+      where: { requestId: r.id, kind: 'COMMERCIAL' },
+      select: { user: { select: { name: true, email: true } } },
     }),
   ]);
+  const user =
+    commercial?.user ??
+    (await prisma.user.findUnique({
+      where: { id: r.assigneeId ?? r.requesterId },
+      select: { name: true, email: true },
+    }));
   return { name: user?.name ?? null, email: user?.email ?? null, office: office?.name ?? null };
 }
 
