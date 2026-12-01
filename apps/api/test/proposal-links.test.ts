@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fetchPublicPage, htmlToText, isPublicIp, normalizePage } from '../src/quotes/link-read.js';
+import {
+  fetchPublicImage,
+  fetchPublicPage,
+  htmlToText,
+  isPublicIp,
+  normalizePage,
+  pageImages,
+} from '../src/quotes/link-read.js';
 import type { SheetReader } from '../src/quotes/sheet-import.js';
 import { FakeOidc, loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
 
@@ -16,6 +23,7 @@ let off: Awaited<ReturnType<typeof makeApp>>;
 const reader = new FakeReader();
 const c: Record<'quoter' | 'quoter2' | 'adminB', string> = {} as never;
 let quoteId: string;
+let requestId: string;
 let quoterEmail: string;
 
 beforeAll(async () => {
@@ -38,7 +46,7 @@ beforeAll(async () => {
   const advisor = await cookie(users.advisor);
   const adminA = await cookie(users.adminA);
 
-  const id = (
+  const id = (requestId = (
     await ctx
       .http()
       .post('/api/v1/requests')
@@ -53,7 +61,7 @@ beforeAll(async () => {
         participants: 10,
       })
       .expect(201)
-  ).body.id;
+  ).body.id);
   await ctx
     .http()
     .post(`/api/v1/requests/${id}/submit`)
@@ -163,6 +171,41 @@ describe('Leer liga', () => {
   it('fetchPublicPage rechaza un host que resuelve a la red interna', async () => {
     await expect(fetchPublicPage('https://localhost/')).rejects.toThrow(/red privada/);
     await expect(fetchPublicPage('https://[::ffff:127.0.0.1]/')).rejects.toThrow(/red privada/);
+  });
+
+  it('fetchPublicImage tampoco alcanza la red interna', async () => {
+    await expect(fetchPublicImage('https://169.254.169.254/x.jpg')).rejects.toThrow(/red privada/);
+    await expect(fetchPublicImage('http://example.com/x.jpg')).rejects.toThrow(/https/);
+  });
+
+  it('pageImages toma og:image y fotos, sin íconos ni http', () => {
+    const html = `<meta property="og:image" content="/hero.jpg">
+      <img src="https://cdn.x.com/a.jpg?w=800&amp;h=600"><img data-src="b.png" src="data:image/gif;base64,R0">
+      <img src="/logo.png"><img src="icons/x.svg"><img src="http://x.com/c.jpg"><img src="/hero.jpg">`;
+    expect(pageImages(html, new URL('https://hotel.it/es/grupos'))).toEqual([
+      'https://hotel.it/hero.jpg',
+      'https://cdn.x.com/a.jpg?w=800&h=600',
+      'https://hotel.it/es/b.png',
+    ]);
+  });
+
+  it('copiar una foto de la liga: solo https pública y solo quien edita la solicitud', async () => {
+    const pick = (url: string, cookie = c.quoter) =>
+      ctx
+        .http()
+        .post(`/api/v1/requests/${requestId}/attachments/from-link`)
+        .set('Cookie', cookie)
+        .send({ url });
+    for (const url of [
+      'https://127.0.0.1/a.jpg',
+      'https://169.254.169.254/a.jpg',
+      'https://localhost/a.jpg',
+    ]) {
+      const res = await pick(url).expect(400);
+      expect(res.body.code).toBe('LINK_READ');
+    }
+    await pick('http://example.com/a.jpg').expect(400);
+    await pick('https://127.0.0.1/a.jpg', c.adminB).expect(404);
   });
 
   it('isPublicIp', () => {

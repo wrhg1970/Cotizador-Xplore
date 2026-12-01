@@ -19,7 +19,13 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { MAX_ATTACHMENT_BYTES, PickStockPhoto, StockPhotoSearch, UploadAttachment } from '@ee/contracts';
+import {
+  MAX_ATTACHMENT_BYTES,
+  PickStockPhoto,
+  ReadLink,
+  StockPhotoSearch,
+  UploadAttachment,
+} from '@ee/contracts';
 import type { PrismaClient } from '@ee/db';
 import type { z } from 'zod';
 import { audit } from '../audit.js';
@@ -29,6 +35,8 @@ import { CurrentUser } from '../auth/session.guard.js';
 import { PRISMA } from '../prisma.service.js';
 import { ZodPipe } from '../zod.pipe.js';
 import { STOCK_PHOTOS, StockPhotoError, type StockPhotos } from '../integrations/pixabay.js';
+import { fetchPublicImage } from '../quotes/link-read.js';
+import { SheetImportError } from '../quotes/sheet-import.js';
 import { sniffMime } from './attachment-mime.js';
 import { canView } from './request-policy.js';
 
@@ -144,6 +152,31 @@ export class AttachmentsController {
         message: 'Pixabay no devolvió una foto JPG o PNG',
       });
     return this.store(user, req, id, { fileName, mimeType, content, credit });
+  }
+
+  /** Copies a photo found by "Leer liga" into the request's files; credit = the site it came from. */
+  @Post('from-link')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async pickFromLink(
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ReadLink)) body: ReadLink,
+  ) {
+    const r = await this.request(id, user);
+    if (r.status === 'CANCELLED' || !canDo(user, r.officeId, 'canEdit'))
+      throw new ForbiddenException('Tu rol no puede adjuntar archivos a esta solicitud');
+    const content = await fetchPublicImage(body.url).catch((e: unknown) => {
+      if (e instanceof SheetImportError)
+        throw new BadRequestException({ code: 'LINK_READ', message: e.message });
+      throw e;
+    });
+    const host = new URL(body.url).hostname.replace(/^www\./, '');
+    const png = sniffMime(content, 'x.png') === 'image/png';
+    const fileName = `${asciiName(host)}-${Date.now().toString(36)}.${png ? 'png' : 'jpg'}`;
+    const mimeType = sniffMime(content, fileName);
+    if (!mimeType) throw new BadRequestException({ code: 'LINK_READ', message: 'Esa foto no es JPG o PNG' });
+    return this.store(user, req, id, { fileName, mimeType, content: Buffer.from(content), credit: host });
   }
 
   private store(

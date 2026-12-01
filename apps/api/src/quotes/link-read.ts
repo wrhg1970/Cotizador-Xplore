@@ -1,11 +1,10 @@
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { get } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
-import { ItineraryDay } from '@ee/contracts';
+import { ItineraryDay, MAX_ATTACHMENT_BYTES } from '@ee/contracts';
 import { z } from 'zod';
 import { MAX_SHEET_TEXT, SheetImportError } from './sheet-import.js';
 
-const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 
 /** Private, loopback, link-local (Cloud Run metadata 169.254.169.254), CGNAT and multicast ranges. */
@@ -48,19 +47,35 @@ const safeLookup: LookupFunction = (host, options, cb) =>
     cb(null, list[0]!.address, list[0]!.family);
   });
 
-/** One GET over https: public addresses only, no redirects followed here, 2 MB and 10 s at most. */
-function getOnce(url: URL): Promise<{ status: number; location?: string; type: string; body: Buffer }> {
+type Want = { accept: string; type: RegExp; notType: string; maxBytes: number; cutLong: boolean };
+const PAGE: Want = {
+  accept: 'text/html,text/plain',
+  type: /text\/(html|plain)/i,
+  notType: 'La liga no es una página web',
+  maxBytes: 2 * 1024 * 1024,
+  // Long pages: the first 2 MB are plenty for the model.
+  cutLong: true,
+};
+const IMAGE: Want = {
+  accept: 'image/jpeg,image/png',
+  type: /^image\/(jpeg|png)/i,
+  notType: 'Esa foto no es JPG o PNG',
+  maxBytes: MAX_ATTACHMENT_BYTES,
+  cutLong: false,
+};
+
+/** One GET over https: public addresses only, no redirects followed here, size and 10 s at most. */
+function getOnce(
+  url: URL,
+  want: Want,
+): Promise<{ status: number; location?: string; type: string; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const req = get(
       url,
       {
         lookup: safeLookup,
         timeout: 10_000,
-        headers: {
-          'user-agent': 'CotizadorBot/1.0',
-          accept: 'text/html,text/plain',
-          'accept-encoding': 'identity',
-        },
+        headers: { 'user-agent': 'CotizadorBot/1.0', accept: want.accept, 'accept-encoding': 'identity' },
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -72,14 +87,16 @@ function getOnce(url: URL): Promise<{ status: number; location?: string; type: s
         let size = 0;
         res.on('data', (c: Buffer) => {
           size += c.length;
-          // Long pages: the first 2 MB are plenty for the model.
-          if (size > MAX_PAGE_BYTES) return res.destroy();
+          if (size > want.maxBytes) {
+            if (want.cutLong) return res.destroy();
+            return res.destroy(new SheetImportError('La foto pesa más de 3 MB'));
+          }
           chunks.push(c);
         });
         const done = () =>
           resolve({ status, type: String(res.headers['content-type'] ?? ''), body: Buffer.concat(chunks) });
         res.on('end', done);
-        res.on('close', done);
+        res.on('close', () => (size <= want.maxBytes || want.cutLong ? done() : undefined));
         res.on('error', reject);
       },
     );
@@ -88,15 +105,15 @@ function getOnce(url: URL): Promise<{ status: number; location?: string; type: s
   });
 }
 
-/** Fetches a public web page's HTML, following up to 3 https redirects (each one checked again). */
-export async function fetchPublicPage(raw: string): Promise<string> {
+/** GET of a public https resource, following up to 3 https redirects (each one checked again). */
+async function fetchPublic(raw: string, want: Want): Promise<{ url: URL; body: Buffer }> {
   let url = new URL(raw);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (url.protocol !== 'https:') throw new SheetImportError('La liga debe empezar con https://');
     if (url.port && url.port !== '443') throw new SheetImportError('La liga no puede usar otro puerto');
     if (isIP(url.hostname.replace(/^\[|\]$/g, '')) && !isPublicIp(url.hostname.replace(/^\[|\]$/g, '')))
       throw new SheetImportError('Esa liga apunta a una red privada');
-    const res = await getOnce(url).catch((e: unknown) => {
+    const res = await getOnce(url, want).catch((e: unknown) => {
       if (e instanceof SheetImportError) throw e;
       throw new SheetImportError('No se pudo abrir la página; revisa la liga');
     });
@@ -105,10 +122,45 @@ export async function fetchPublicPage(raw: string): Promise<string> {
       continue;
     }
     if (res.status !== 200) throw new SheetImportError(`La página respondió ${res.status}`);
-    if (!/text\/(html|plain)/i.test(res.type)) throw new SheetImportError('La liga no es una página web');
-    return res.body.toString('utf8');
+    if (!want.type.test(res.type)) throw new SheetImportError(want.notType);
+    return { url, body: res.body };
   }
   throw new SheetImportError('La página redirige demasiadas veces');
+}
+
+/** A public web page's HTML and its final address (after redirects, to resolve relative images). */
+export async function fetchPublicPage(raw: string): Promise<{ url: URL; html: string }> {
+  const { url, body } = await fetchPublic(raw, PAGE);
+  return { url, html: body.toString('utf8') };
+}
+
+/** A JPG or PNG from a public https address, 3 MB at most. */
+export const fetchPublicImage = async (raw: string) => (await fetchPublic(raw, IMAGE)).body;
+
+const MAX_IMAGES = 12;
+const NOT_PHOTO = /\.(svg|gif|ico|webp|avif)(\?|$)|logo|icon|sprite|pixel|avatar|badge|flag/i;
+
+/** Photo candidates on a page: og:image first, then <img> (src or lazy data-src), https only, no icons. */
+export function pageImages(html: string, base: URL): string[] {
+  const found: string[] = [];
+  const og = /<meta\b[^>]*(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>/gi;
+  for (const m of html.matchAll(og)) found.push(/content=["']([^"']+)["']/i.exec(m[0])?.[1] ?? '');
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    const attr = (n: string) => new RegExp(`\\s${n}=["']([^"']+)["']`, 'i').exec(m[0])?.[1];
+    found.push(attr('data-src') ?? attr('data-lazy-src') ?? attr('src') ?? '');
+  }
+  const out = new Set<string>();
+  for (const f of found) {
+    let u: URL;
+    try {
+      u = new URL(f.replace(/&amp;/g, '&').trim(), base);
+    } catch {
+      continue;
+    }
+    if (u.protocol === 'https:' && !NOT_PHOTO.test(u.pathname) && u.href.length <= 500) out.add(u.href);
+    if (out.size >= MAX_IMAGES) break;
+  }
+  return [...out];
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };

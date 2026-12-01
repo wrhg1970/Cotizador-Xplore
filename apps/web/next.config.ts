@@ -8,8 +8,9 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  // Pixabay previews in the photo picker; everything else is served by us.
-  "img-src 'self' data: blob: https://pixabay.com https://*.pixabay.com",
+  // Photo previews from Pixabay and from pages read with "Leer liga" (any https site); the
+  // proposal itself only shows photos copied to our server.
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "worker-src 'self'",

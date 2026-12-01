@@ -30,12 +30,15 @@ export function ProposalContent({
   city?: string;
 }) {
   const [sub, setSub] = useState<(typeof SUBTABS)[number][0]>('fotos');
+  // New photos from a link: reload the photo picker's file list.
+  const [photoKey, setPhotoKey] = useState(0);
   const itinerary = draft.itinerary ?? [];
   const setDay = (i: number, patch: Partial<(typeof itinerary)[number]>) =>
     set({ itinerary: itinerary.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
 
   return (
     <>
+      <LinkReader draft={draft} set={set} onPhotos={() => setPhotoKey((k) => k + 1)} />
       <div className="cfg-sub" role="group" aria-label="Secciones de la propuesta">
         {SUBTABS.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={sub === k} onClick={() => setSub(k)}>
@@ -43,7 +46,7 @@ export function ProposalContent({
           </button>
         ))}
       </div>
-      {sub === 'fotos' && <PhotoPicker draft={draft} set={set} city={city} />}
+      {sub === 'fotos' && <PhotoPicker key={photoKey} draft={draft} set={set} city={city} />}
       {sub === 'itinerario' && (
         <section aria-labelledby="itinerario">
           <h2 id="itinerario">Itinerario</h2>
@@ -343,6 +346,7 @@ type PageInfo = {
   paragraph: string | null;
   itinerary: ItineraryDayDto[];
   warnings: string[];
+  images: string[];
 };
 const MAX_LINKS = 6;
 export const isYouTube = (u: string) => {
@@ -354,70 +358,18 @@ export const isYouTube = (u: string) => {
   }
 };
 
-/** YouTube videos or web pages for the proposal; "Leer liga" proposes content from the page with AI. */
+/** YouTube videos or web pages the school sees as cards; "Leer liga" (above the sub-tabs) reads pages. */
 function LinksEditor({ draft, set }: { draft: QuoteDto; set: (patch: Partial<QuoteDto>) => void }) {
   const links = draft.links;
-  const [reading, setReading] = useState<number | null>(null);
-  const [found, setFound] = useState<{ at: number; info: PageInfo; pick: Set<string> } | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const setLink = (i: number, patch: Partial<ProposalLinkDto>) =>
     set({ links: links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const rows = links.length < MAX_LINKS ? [...links, { title: '', url: '' }] : links;
-
-  async function read(i: number) {
-    setReading(i);
-    setError(null);
-    setFound(null);
-    try {
-      const info = await api<PageInfo>(`/quotes/${draft.id}/read-link`, {
-        method: 'POST',
-        body: { url: links[i]!.url.trim() },
-      });
-      const pick = new Set((['includes', 'exclusions'] as const).filter((k) => info[k].length));
-      setFound({ at: i, info, pick });
-      if (info.title && !links[i]!.title.trim()) setLink(i, { title: info.title });
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setReading(null);
-    }
-  }
-  function apply() {
-    if (!found) return;
-    const { info, pick } = found;
-    const add = (cur: string[], more: string[]) => [...cur, ...more.filter((m) => !cur.includes(m))];
-    set({
-      ...(pick.has('includes') ? { extraIncludes: add(draft.extraIncludes, info.includes) } : {}),
-      ...(pick.has('exclusions') ? { exclusions: add(draft.exclusions, info.exclusions) } : {}),
-      ...(pick.has('paragraph') && info.paragraph ? { includesNote: info.paragraph } : {}),
-      ...(pick.has('itinerary') && info.itinerary.length ? { itinerary: info.itinerary } : {}),
-    });
-    setFound(null);
-  }
-  const host = found && new URL(links[found.at]?.url ?? 'https://x').hostname.replace(/^www\./, '');
-  const options = found
-    ? (
-        [
-          ['includes', 'Incluye', found.info.includes.join(' · ')],
-          ['exclusions', 'No incluye', found.info.exclusions.join(' · ')],
-          ['paragraph', 'Párrafo de Incluye', found.info.paragraph ? `“${found.info.paragraph}”` : ''],
-          [
-            'itinerary',
-            'Itinerario (reemplaza el actual)',
-            found.info.itinerary.length
-              ? `${found.info.itinerary.length} días (Día ${found.info.itinerary[0]!.day} ${found.info.itinerary[0]!.title}…)`
-              : '',
-          ],
-        ] as const
-      ).filter(([, , v]) => v)
-    : [];
 
   return (
     <section aria-labelledby="ligas">
       <h2 id="ligas">Ligas</h2>
       {rows.map((l, i) => {
         const isNew = i === links.length;
-        const ok = /^https:\/\/\S+\.\S+/.test(l.url.trim());
         return (
           <div className="row link-row" key={i}>
             <span aria-hidden>{l.url ? (isYouTube(l.url) ? '▶️' : '🌐') : ''}</span>
@@ -445,76 +397,252 @@ function LinksEditor({ draft, set }: { draft: QuoteDto; set: (patch: Partial<Quo
               }
             />
             {isNew ? (
-              <span style={{ gridColumn: 'span 2' }} />
+              <span />
             ) : (
-              <>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={!ok || isYouTube(l.url) || reading !== null}
-                  title={isYouTube(l.url) ? 'Un video de YouTube no tiene texto que leer' : undefined}
-                  onClick={() => void read(i)}
-                >
-                  {reading === i ? 'Leyendo…' : '✨ Leer liga'}
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-label={`Quitar liga ${i + 1}`}
-                  onClick={() => set({ links: links.filter((_, j) => j !== i) })}
-                >
-                  ✕
-                </button>
-              </>
+              <button
+                type="button"
+                className="secondary"
+                aria-label={`Quitar liga ${i + 1}`}
+                onClick={() => set({ links: links.filter((_, j) => j !== i) })}
+              >
+                ✕
+              </button>
             )}
           </div>
         );
       })}
+      <p className="muted">
+        Hasta {MAX_LINKS} ligas, solo https. El colegio las ve como tarjetas que abren la liga.
+      </p>
+    </section>
+  );
+}
+
+const isHttps = (u: string) => /^https:\/\/\S+\.\S+/.test(u.trim());
+type Found = { url: string; info: PageInfo; pick: Set<string>; photos: string[] };
+
+/**
+ * "✨ Leer liga" (Will, 2026-12-01): one page proposes photos, Incluye, No incluye, párrafo and
+ * itinerary at once; nothing is added without the user's click and everything stays editable.
+ */
+function LinkReader({
+  draft,
+  set,
+  onPhotos,
+}: {
+  draft: QuoteDto;
+  set: (patch: Partial<QuoteDto>) => void;
+  onPhotos: () => void;
+}) {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState<'read' | 'add' | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const chosen = photosOf(draft);
+  const free = MAX_PHOTOS - chosen.length;
+  const saved = draft.links.some((l) => l.url.trim() === found?.url);
+  const canSave = !saved && draft.links.length < MAX_LINKS;
+
+  async function read() {
+    const u = url.trim();
+    setBusy('read');
+    setError(null);
+    setFound(null);
+    try {
+      const info = await api<PageInfo>(`/quotes/${draft.id}/read-link`, { method: 'POST', body: { url: u } });
+      const pick = new Set<string>((['includes', 'exclusions'] as const).filter((k) => info[k].length));
+      if (!draft.links.some((l) => l.url.trim() === u) && draft.links.length < MAX_LINKS) pick.add('link');
+      setFound({ url: u, info, pick, photos: info.images.slice(0, Math.max(free, 0)) });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function apply() {
+    if (!found) return;
+    const { info, pick } = found;
+    setBusy('add');
+    setError(null);
+    const added: string[] = [];
+    let failed = 0;
+    let why = '';
+    for (const photo of found.photos.slice(0, free)) {
+      try {
+        const a = await api<{ id: string }>(`/requests/${draft.requestId}/attachments/from-link`, {
+          method: 'POST',
+          body: { url: photo },
+        });
+        added.push(a.id);
+      } catch (e) {
+        failed++;
+        why = errorText(e);
+      }
+    }
+    const add = (cur: string[], more: string[]) => [...cur, ...more.filter((m) => !cur.includes(m))];
+    const photoIds = [...chosen, ...added];
+    set({
+      ...(added.length ? { photoIds, coverAttachmentId: photoIds[0] ?? null } : {}),
+      ...(pick.has('includes') ? { extraIncludes: add(draft.extraIncludes, info.includes) } : {}),
+      ...(pick.has('exclusions') ? { exclusions: add(draft.exclusions, info.exclusions) } : {}),
+      ...(pick.has('paragraph') && info.paragraph ? { includesNote: info.paragraph } : {}),
+      ...(pick.has('itinerary') && info.itinerary.length ? { itinerary: info.itinerary } : {}),
+      ...(pick.has('link') && canSave
+        ? { links: [...draft.links, { title: info.title ?? '', url: found.url }] }
+        : {}),
+    });
+    if (added.length) onPhotos();
+    if (failed) setError(`${failed} de ${found.photos.length} fotos no se pudieron copiar: ${why}`);
+    setFound(null);
+    setBusy(null);
+  }
+  const toggle = (k: string, on: boolean) => {
+    if (!found) return;
+    const pick = new Set(found.pick);
+    if (on) pick.add(k);
+    else pick.delete(k);
+    setFound({ ...found, pick });
+  };
+  const togglePhoto = (p: string) => {
+    if (!found) return;
+    const has = found.photos.includes(p);
+    if (!has && found.photos.length >= free) return;
+    setFound({ ...found, photos: has ? found.photos.filter((x) => x !== p) : [...found.photos, p] });
+  };
+  const host = found && new URL(found.url).hostname.replace(/^www\./, '');
+  const options = found
+    ? (
+        [
+          ['includes', 'Incluye', found.info.includes.join(' · ')],
+          ['exclusions', 'No incluye', found.info.exclusions.join(' · ')],
+          ['paragraph', 'Párrafo de Incluye', found.info.paragraph ? `“${found.info.paragraph}”` : ''],
+          [
+            'itinerary',
+            'Itinerario (reemplaza el actual)',
+            found.info.itinerary.length
+              ? `${found.info.itinerary.length} días (Día ${found.info.itinerary[0]!.day} ${found.info.itinerary[0]!.title}…)`
+              : '',
+          ],
+        ] as const
+      ).filter(([, , v]) => v)
+    : [];
+  const anything = options.length > 0 || (found?.info.images.length ?? 0) > 0;
+
+  return (
+    <div className="link-reader">
+      <form
+        className="row link-bar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isHttps(url) && !isYouTube(url)) void read();
+        }}
+      >
+        <span aria-hidden>🔗</span>
+        <input
+          type="url"
+          aria-label="Liga para leer"
+          placeholder="Pega la liga del programa, hotel o escuela y te propongo fotos, Incluye, No incluye e itinerario"
+          maxLength={500}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <button
+          type="submit"
+          disabled={!isHttps(url) || isYouTube(url) || busy !== null}
+          title={isYouTube(url) ? 'Un video de YouTube no tiene texto que leer' : undefined}
+        >
+          {busy === 'read' ? 'Leyendo…' : '✨ Leer liga'}
+        </button>
+      </form>
       {found && (
         <div className="link-found">
           <strong>
-            {options.length
+            {anything
               ? `Encontré esto en ${host}: marca lo que quieres agregar`
               : `No encontré nada útil en ${host}`}
           </strong>
+          {found.info.images.length > 0 && (
+            <>
+              <span>
+                <b>Fotos</b>{' '}
+                <span className="muted">
+                  {free > 0
+                    ? `(tienes ${chosen.length} de ${MAX_PHOTOS}; elige hasta ${free})`
+                    : `(ya tienes ${MAX_PHOTOS}; quita alguna en Fotos para agregar)`}
+                </span>
+              </span>
+              <ul className="photo-grid small" aria-label={`Fotos de ${host}`}>
+                {found.info.images.map((p) => {
+                  const n = found.photos.indexOf(p);
+                  return (
+                    <li key={p}>
+                      <button
+                        type="button"
+                        className="photo"
+                        aria-pressed={n >= 0}
+                        aria-label={`Foto ${p.split('/').pop()}`}
+                        disabled={busy !== null || (n < 0 && found.photos.length >= free)}
+                        onClick={() => togglePhoto(p)}
+                      >
+                        <img src={p} alt="" referrerPolicy="no-referrer" loading="lazy" />
+                        {n >= 0 && <span className="photo-n">{chosen.length + n + 1}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
           {options.map(([k, label, v]) => (
             <label key={k} className="inline">
               <input
                 type="checkbox"
                 checked={found.pick.has(k)}
-                onChange={(e) => {
-                  const pick = new Set(found.pick);
-                  if (e.target.checked) pick.add(k);
-                  else pick.delete(k);
-                  setFound({ ...found, pick });
-                }}
+                onChange={(e) => toggle(k, e.target.checked)}
               />{' '}
               <b>{label}:</b> {v}
             </label>
           ))}
+          {canSave && (
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={found.pick.has('link')}
+                onChange={(e) => toggle('link', e.target.checked)}
+              />{' '}
+              <b>Guardar la liga</b> en Ligas como tarjeta para el colegio
+            </label>
+          )}
           {found.info.warnings.map((w) => (
             <p key={w} className="muted">
               {w}
             </p>
           ))}
           <span className="row">
-            {options.length > 0 && (
-              <button type="button" disabled={!found.pick.size} onClick={apply}>
-                Agregar lo marcado
-              </button>
-            )}
-            <button type="button" className="secondary" onClick={() => setFound(null)}>
+            <button
+              type="button"
+              disabled={busy !== null || (!found.pick.size && !found.photos.length)}
+              onClick={() => void apply()}
+            >
+              {busy === 'add' ? 'Agregando…' : 'Agregar lo marcado'}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy !== null}
+              onClick={() => setFound(null)}
+            >
               Descartar
             </button>
           </span>
+          <p className="muted">
+            Las fotos se copian a los archivos de la solicitud con el crédito del sitio. Pueden tener derechos
+            de autor: úsalo con páginas de proveedores u hoteles con los que trabajas.
+          </p>
         </div>
       )}
       {error && <p className="muted">{error}</p>}
-      <p className="muted">
-        Hasta {MAX_LINKS} ligas, solo https. El colegio las ve como tarjetas que abren la liga. “Leer liga”
-        usa la IA con el texto de la página; nada se agrega sin tu clic y todo queda editable.
-      </p>
-    </section>
+    </div>
   );
 }
 
