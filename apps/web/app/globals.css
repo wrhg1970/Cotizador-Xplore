@@ -3097,6 +3097,10 @@ table.compare thead th.picked {
   cursor: pointer;
   font-size: 0.85rem;
 }
+/* The fold's summary already names the share links; the section keeps its h3 as accessible name. */
+.flow-fold > section > h3:first-child {
+  display: none;
+}
 .flow-fold[open] > summary {
   margin-bottom: 10px;
 }
@@ -4157,8 +4161,4 @@ article.proposal .pv-wt {
 .ficha-more summary.button {
   color: var(--text);
   padding: 6px 12px;
-}
-/* The fold's summary already names the share links; the section keeps its h3 as accessible name. */
-.flow-fold > section > h3:first-child {
-  display: none;
 }
