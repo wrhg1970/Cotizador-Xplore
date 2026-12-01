@@ -481,6 +481,16 @@ export default function QuoteEditorPage() {
 
   async function save(): Promise<QuoteDto | undefined> {
     if (!draft || !q) return;
+    // A row left blank with no cost is just an empty row: drop it instead of blocking the save.
+    const lines = draft.lines.filter((l) => l.description.trim() || Number(l.unitCost || 0) !== 0);
+    const unnamed = lines.find((l) => !l.description.trim());
+    if (unnamed) {
+      const block = SHEET_BLOCKS.find((b) => b.category === unnamed.category)?.title ?? 'la hoja';
+      setError(
+        `Hay un concepto sin nombre en «${block}» con costo ${unnamed.unitCost} ${unnamed.currency}: escribe su nombre o bórralo.`,
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -502,9 +512,12 @@ export default function QuoteEditorPage() {
           studentsPerFreePlace: draft.studentsPerFreePlace,
           freePlaceBenefit: draft.freePlaceBenefit,
           showVolumePrices: draft.showVolumePrices,
-          itinerary: draft.itinerary?.map((d) => ({ ...d, details: d.details?.trim() || undefined })) ?? null,
+          itinerary:
+            draft.itinerary
+              ?.filter((d) => d.title.trim() || d.details?.trim())
+              .map((d) => ({ ...d, details: d.details?.trim() || undefined })) ?? null,
           exclusions: draft.exclusions.map((x) => x.trim()).filter(Boolean),
-          extraIncludes: draft.extraIncludes,
+          extraIncludes: draft.extraIncludes.map((x) => x.trim()).filter(Boolean),
           photoIds: photosOf(draft),
           wetravelTrip: draft.wetravelTrip,
           flight: draft.flight && {
@@ -514,7 +527,7 @@ export default function QuoteEditorPage() {
             supplier: draft.flight.supplier?.trim() || undefined,
           },
           // Server-only fields would fail strict validation.
-          lines: draft.lines.map(({ id: _id, lineTotal: _t, ...l }) => ({
+          lines: lines.map(({ id: _id, lineTotal: _t, ...l }) => ({
             ...l,
             costSource: l.costSource ?? undefined,
             note: l.note?.trim() || undefined,

@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import es from 'zod/v4/locales/es.js';
+
+// Users read these messages (Will, 2026-12-01: "Too small: expected string…"): Spanish wherever a schema has no own text.
+z.config(es());
 
 /** Money travels as a decimal string in JSON (API_SPEC.md), never as a number. */
 export const DecimalString = z.string().regex(/^-?\d+(\.\d{1,6})?$/, 'Importe decimal inválido');
@@ -105,7 +109,7 @@ export type Me = z.infer<typeof Me>;
 export const MAX_GROUP_SIZE = 1000;
 
 const IsoDate = z.iso.date();
-const ShortText = (max: number) => z.string().trim().min(1).max(max);
+const ShortText = (max: number) => z.string().trim().min(1, 'No puede quedar vacío').max(max);
 const OptionalText = (max: number) => z.string().trim().max(max).optional();
 
 const regionNames = new Intl.DisplayNames(['es'], { type: 'region' });
@@ -889,3 +893,36 @@ export const ImportHistory = z
     path: ['lostReason'],
   });
 export type ImportHistory = z.infer<typeof ImportHistory>;
+
+const FIELD_GROUPS: Record<string, string> = {
+  lines: 'Concepto',
+  itinerary: 'Itinerario, día',
+  exclusions: 'No incluye, renglón',
+  extraIncludes: 'Incluye, renglón',
+  fxRates: 'Tipo de cambio',
+  paymentPlan: 'Plan de pagos',
+  flight: 'Avión',
+  wetravelTrip: 'Viaje de WeTravel',
+};
+const FIELD_NAMES: Record<string, string> = {
+  description: 'nombre',
+  title: 'título',
+  source: 'fuente',
+  quantity: 'cantidad',
+  unitCost: 'costo',
+  supplier: 'proveedor',
+  note: 'nota',
+  rate: 'tipo de cambio',
+  netCost: 'precio neto',
+  finalPrice: 'precio final',
+};
+
+/** Where a validation issue is, in words the user sees on the sheet: ['lines', 3, 'description'] → "Concepto 4 (nombre)". */
+export function fieldLabel(path: readonly PropertyKey[]): string | undefined {
+  const [group, ...rest] = path;
+  const base = FIELD_GROUPS[String(group)];
+  if (!base) return undefined;
+  const index = typeof rest[0] === 'number' ? ` ${(rest.shift() as number) + 1}` : '';
+  const field = rest.length ? FIELD_NAMES[String(rest[0])] : undefined;
+  return `${base}${index}${field ? ` (${field})` : ''}`;
+}

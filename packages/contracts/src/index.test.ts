@@ -122,3 +122,30 @@ describe('payment plan', () => {
     expect(edited([{ number: 2 }, { number: 2, amount: '1' }])).toBe(false);
   });
 });
+
+describe('validation messages in Spanish', () => {
+  it('says which sheet field is blank instead of the raw Zod text', async () => {
+    const { UpdateQuote, fieldLabel } = await import('./index.js');
+    const line = {
+      category: 'PER_PARTICIPANT',
+      description: '  ',
+      quantity: '1',
+      unitCost: '10',
+      currency: 'EUR',
+    };
+    const res = UpdateQuote.safeParse({ rowVersion: 1, lines: [line, line] });
+    expect(res.success).toBe(false);
+    const issue = res.error!.issues[0]!;
+    expect(issue.message).toBe('No puede quedar vacío');
+    expect(fieldLabel(issue.path)).toBe('Concepto 1 (nombre)');
+    expect(fieldLabel(['itinerary', 2, 'title'])).toBe('Itinerario, día 3 (título)');
+    expect(fieldLabel(['flight', 'currency'])).toBe('Avión');
+    expect(fieldLabel(['rowVersion'])).toBeUndefined();
+  });
+
+  it('answers in Spanish for checks without their own text', async () => {
+    const { UpdateQuote } = await import('./index.js');
+    const res = UpdateQuote.safeParse({ rowVersion: 1, assumptions: 'x'.repeat(5000) });
+    expect(res.error!.issues[0]!.message).toMatch(/^Demasiado grande/);
+  });
+});
