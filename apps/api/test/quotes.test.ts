@@ -404,7 +404,50 @@ describe('authorization (US-071..076)', () => {
     );
     expect(a.body.status).toBe('APPROVED');
     expect(a.body.reviews).toEqual([expect.objectContaining({ decision: 'APPROVED', comment: 'OK' })]);
-    const sent = await act(c.quoter, v.id, 'send', { ...delivery, rowVersion: a.body.rowVersion }).expect(
+    expect(a.body.requesterAcceptedAt).toBeNull();
+    // Will (2026-12-01): whoever requested it accepts it before it goes to the school.
+    const blocked = await act(c.quoter, v.id, 'send', { ...delivery, rowVersion: a.body.rowVersion }).expect(
+      409,
+    );
+    expect(blocked.body.code).toBe('NOT_ACCEPTED');
+    await act(c.quoter, v.id, 'accept', { rowVersion: a.body.rowVersion }).expect(403); // not the requester
+    await act(c.quoter, v.id, 'shares', { days: 5 }).expect(403); // no school link either
+    const step = async (cookie: string) =>
+      (await api().get(`/api/v1/quotes/${v.id}/proposal`).set('Cookie', cookie).expect(200)).body
+        .requesterStep;
+    expect(await step(c.advisor)).toEqual({ accepted: false, rowVersion: a.body.rowVersion });
+    expect(await step(c.quoter)).toBeNull();
+    // Turned down: back to the approvers with the reason, signatures start over.
+    await act(c.advisor, v.id, 'request-review', { rowVersion: a.body.rowVersion }).expect(400);
+    const rev = await act(c.advisor, v.id, 'request-review', {
+      rowVersion: a.body.rowVersion,
+      comment: 'El colegio pidió otra noche',
+    }).expect(201);
+    expect(rev.body).toMatchObject({ status: 'IN_REVIEW', requesterAcceptedAt: null });
+    expect(rev.body).not.toHaveProperty('totals'); // advisors may be the requester: no costs in the answer
+    const last = await prisma.quoteReview.findFirstOrThrow({
+      where: { versionId: v.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(last).toMatchObject({
+      decision: 'RETURNED',
+      comment: 'Revisión solicitada: El colegio pidió otra noche',
+    });
+    await act(c.advisor, v.id, 'accept', { rowVersion: rev.body.rowVersion }).expect(403); // not approved now
+    const again = await act(c.approver, v.id, 'approve', { rowVersion: rev.body.rowVersion }).expect(201);
+    expect(again.body).toMatchObject({ status: 'APPROVED', requesterAcceptedAt: null });
+    const ok = await act(c.advisor, v.id, 'accept', { rowVersion: again.body.rowVersion }).expect(201);
+    expect(ok.body).toMatchObject({ status: 'APPROVED', requesterAcceptedById: ids.advisor });
+    await act(c.advisor, v.id, 'accept', { rowVersion: ok.body.rowVersion }).expect(409); // only once
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          entityId: v.id,
+          action: { in: ['quote.requester_accepted', 'quote.requester_review_requested'] },
+        },
+      }),
+    ).toBe(2);
+    const sent = await act(c.quoter, v.id, 'send', { ...delivery, rowVersion: ok.body.rowVersion }).expect(
       201,
     );
     expect(sent.body.status).toBe('SENT');

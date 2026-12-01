@@ -36,6 +36,7 @@ test('phone width: no sideways scroll on any screen, and the menu folds', async 
       scenarioId: s.id,
       number: 1,
       status: 'APPROVED',
+      requesterAcceptedAt: new Date(), // the requester already accepted it
       saleCurrency: 'EUR',
       targetMarginRate: 0.18,
       participants: 20,

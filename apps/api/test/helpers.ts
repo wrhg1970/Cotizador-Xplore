@@ -130,3 +130,7 @@ export class FakePush implements PushSender {
     this.sent.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) as Record<string, string> });
   }
 }
+
+/** The requester's "Aceptar" (tested in quotes.test.ts), for tests that only need to send afterwards. */
+export const markAccepted = (versionId: string) =>
+  prisma.quoteVersion.update({ where: { id: versionId }, data: { requesterAcceptedAt: new Date() } });

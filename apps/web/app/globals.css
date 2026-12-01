@@ -1696,6 +1696,9 @@ dialog.welcome ol {
 .auth-strip .row {
   gap: 6px;
 }
+.auth-strip .warn-text {
+  color: #9a3412;
+}
 .auth-strip .row button {
   padding: 4px 12px;
   font-size: 0.78rem;

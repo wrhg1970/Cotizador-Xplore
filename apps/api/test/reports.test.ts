@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
+import { loginAs, makeApp, makeOffice, makeUser, prisma, markAccepted } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 const c: Record<'advisor' | 'quoter' | 'approver' | 'adminA' | 'adminB' | 'sysadmin', string> = {} as never;
@@ -107,6 +107,7 @@ async function inReview(groupName: string) {
 async function won(groupName: string) {
   const q = await inReview(groupName);
   const a = (await act(c.approver, q.versionId, 'approve', { rowVersion: q.rowVersion }).expect(201)).body;
+  await markAccepted(q.versionId);
   await act(c.quoter, q.versionId, 'send', {
     recipients: 'direccion@colegio.example',
     channel: 'EMAIL',

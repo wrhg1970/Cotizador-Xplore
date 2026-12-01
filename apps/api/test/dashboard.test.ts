@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
+import { loginAs, makeApp, makeOffice, makeUser, markAccepted, prisma } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 const c: Record<'advisor' | 'quoter' | 'approver' | 'adminA' | 'adminB', string> = {} as never;
@@ -160,6 +160,11 @@ describe('dashboard "Mi trabajo" (Sprint C)', () => {
       .set('Cookie', c.approver)
       .send({ rowVersion: again.rowVersion })
       .expect(201);
+    // Whoever requested it accepts first (Will, 2026-12-01); nobody else is told to send yet.
+    expect(await kinds(c.advisor, id)).toEqual(['ACCEPT']);
+    expect(await kinds(c.quoter, id)).toEqual([]);
+    await markAccepted(ready.id);
+    expect(await kinds(c.advisor, id)).toEqual([]);
     expect(await kinds(c.quoter, id)).toEqual(['SEND']);
     expect(await kinds(c.adminA, id)).toEqual(['SEND']);
     expect(await kinds(c.approver, id)).toEqual([]);

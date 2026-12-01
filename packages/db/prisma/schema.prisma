@@ -378,6 +378,11 @@ model QuoteVersion {
   wetravelTrip         Json?               @map("wetravel_trip")
   /// Optimistic concurrency token for edits.
   rowVersion           Int                 @default(1) @map("row_version")
+  /// Will (2026-12-01): once approved, whoever requested the quote accepts it before it goes to the school.
+  /// Cleared when it goes back to review; set at approval when the requester signed it himself.
+  /// No relation: always the request's requester at that moment; the audit log keeps who and when.
+  requesterAcceptedAt   DateTime?          @map("requester_accepted_at") @db.Timestamptz(3)
+  requesterAcceptedById String?            @map("requester_accepted_by_id") @db.Uuid
   createdById          String              @map("created_by_id") @db.Uuid
   createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)

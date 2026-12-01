@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientProposal, full } from '../src/quotes/quotes.controller.js';
-import { loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
+import { loginAs, makeApp, makeOffice, makeUser, prisma, markAccepted } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 const c: Record<'advisor' | 'quoter' | 'approver' | 'adminA' | 'adminB', string> = {} as never;
@@ -102,6 +102,7 @@ async function approvedVersion() {
   const v = await draftVersion();
   const s = (await act(c.quoter, v.id, 'submit', { rowVersion: v.rowVersion }).expect(201)).body;
   await act(c.approver, v.id, 'approve', { rowVersion: s.rowVersion }).expect(201);
+  await markAccepted(v.id);
   return v.id;
 }
 
@@ -214,6 +215,7 @@ describe('proposal cover photo and payment link', () => {
 
     const s = (await act(c.quoter, v.id, 'submit', { rowVersion: saved.rowVersion }).expect(201)).body;
     await act(c.approver, v.id, 'approve', { rowVersion: s.rowVersion }).expect(201);
+    await markAccepted(v.id);
     const p = (await api().get(`/api/v1/quotes/${v.id}/proposal`).set('Cookie', c.advisor).expect(200)).body;
     expect(p).toMatchObject({ hasCover: true, paymentUrl: null });
     const img = await api().get(`/api/v1/quotes/${v.id}/proposal/cover`).set('Cookie', c.advisor).expect(200);

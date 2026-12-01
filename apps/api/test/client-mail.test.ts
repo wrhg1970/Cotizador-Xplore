@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sendPaymentReminders } from '../src/notify/payment-reminders.js';
 import { BRAND_OMIT, clientMailBrand } from '../src/agency/brand.js';
 import { proposalMail } from '../src/notify/client-mail.js';
-import { FakeMailer, loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
+import { FakeMailer, loginAs, makeApp, makeOffice, makeUser, prisma, markAccepted } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 const c: Record<'advisor' | 'quoter' | 'approver' | 'adminA' | 'adminB', string> = {} as never;
@@ -104,6 +104,7 @@ async function approvedVersion() {
   const v = await draftVersion();
   const s = (await act(c.quoter, v.id, 'submit', { rowVersion: v.rowVersion }).expect(201)).body;
   await act(c.approver, v.id, 'approve', { rowVersion: s.rowVersion }).expect(201);
+  await markAccepted(v.id);
   return v.id;
 }
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
+import { loginAs, makeApp, makeOffice, makeUser, prisma, markAccepted } from './helpers.js';
 
 /** "Aprobada" step of a request and the one-approved-scenario rule (Will, 2026-11-06). */
 let ctx: Awaited<ReturnType<typeof makeApp>>;
@@ -102,6 +102,7 @@ describe('Aprobada step and one approved scenario per request', () => {
     expect(await stageInList('APPROVED')).not.toContain(requestId);
 
     a = (await act(c.approver, a.id, 'approve', { rowVersion: a.rowVersion }).expect(201)).body;
+    await markAccepted(a.id);
     expect(await detailStage()).toBe(3);
     expect(await stageInList('APPROVED')).toContain(requestId);
     expect(await stageInList('APPROVAL')).not.toContain(requestId);
@@ -202,6 +203,7 @@ describe('Aprobada step and one approved scenario per request', () => {
 
     b = await submit(b);
     b = (await act(c.approver, b.id, 'approve', { rowVersion: b.rowVersion }).expect(201)).body;
+    await markAccepted(b.id);
     expect(b).toMatchObject({ status: 'APPROVED' });
     expect(await detailStage()).toBe(3);
   });

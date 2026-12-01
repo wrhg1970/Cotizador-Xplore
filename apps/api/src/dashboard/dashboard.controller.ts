@@ -13,7 +13,7 @@ import { alertSettings, computeAlerts } from '../alerts/alerts.js';
 import { officeGoals } from '../settings/settings.js';
 
 export type TaskKind =
-  'SUBMIT_REQUEST' | 'ASSIGN' | 'QUOTE' | 'FIX_QUOTE' | 'APPROVE' | 'SEND' | 'RECORD_OUTCOME';
+  'SUBMIT_REQUEST' | 'ASSIGN' | 'QUOTE' | 'FIX_QUOTE' | 'APPROVE' | 'ACCEPT' | 'SEND' | 'RECORD_OUTCOME';
 
 export interface DashboardTask {
   kind: TaskKind;
@@ -526,42 +526,50 @@ export class DashboardController {
           scenario: { select: { name: true, request: { select: requestSelect } } },
         },
       });
-    const [drafts, toAssign, toQuote, returned, toApprove, toSend, awaitingClient] = await Promise.all([
-      findRequests({ status: 'DRAFT', requesterId: me }),
-      findRequests({ status: 'SUBMITTED', assigneeId: null, ...officesWith(user, ['OFFICE_ADMIN']) }),
-      // Once a version is in review, approved or returned, the request shows up under that step instead.
-      findRequests({
-        status: 'QUOTING',
-        assigneeId: me,
-        scenarios: {
-          none: { versions: { some: { status: { in: ['IN_REVIEW', 'APPROVED', 'RETURNED'] } } } },
-        },
-      }),
-      findQuotes({
-        status: 'RETURNED',
-        scenario: { request: { status: 'QUOTING' } },
-        OR: [{ createdById: me }, { scenario: { request: { assigneeId: me } } }],
-      }),
-      // Same rule as QuotesController.assertReviewer: never the version's author or the request's quoter.
-      findQuotes({
-        status: 'IN_REVIEW',
-        createdById: { not: me },
-        scenario: {
-          request: {
-            ...officesWith(user, ['APPROVER']),
-            OR: [{ assigneeId: null }, { assigneeId: { not: me } }],
+    const [drafts, toAssign, toQuote, returned, toApprove, toAccept, toSend, awaitingClient] =
+      await Promise.all([
+        findRequests({ status: 'DRAFT', requesterId: me }),
+        findRequests({ status: 'SUBMITTED', assigneeId: null, ...officesWith(user, ['OFFICE_ADMIN']) }),
+        // Once a version is in review, approved or returned, the request shows up under that step instead.
+        findRequests({
+          status: 'QUOTING',
+          assigneeId: me,
+          scenarios: {
+            none: { versions: { some: { status: { in: ['IN_REVIEW', 'APPROVED', 'RETURNED'] } } } },
           },
-        },
-      }),
-      findQuotes({
-        status: 'APPROVED',
-        scenario: {
-          request: { status: 'QUOTING', OR: [{ assigneeId: me }, officesWith(user, ['OFFICE_ADMIN'])] },
-        },
-      }),
-      // Same rule as canRecordOutcome: sent proposals waiting for the client's answer.
-      findRequests({ status: 'SENT', OR: [{ assigneeId: me }, officesWith(user, ['OFFICE_ADMIN'])] }),
-    ]);
+        }),
+        findQuotes({
+          status: 'RETURNED',
+          scenario: { request: { status: 'QUOTING' } },
+          OR: [{ createdById: me }, { scenario: { request: { assigneeId: me } } }],
+        }),
+        // Same rule as QuotesController.assertReviewer: never the version's author or the request's quoter.
+        findQuotes({
+          status: 'IN_REVIEW',
+          createdById: { not: me },
+          scenario: {
+            request: {
+              ...officesWith(user, ['APPROVER']),
+              OR: [{ assigneeId: null }, { assigneeId: { not: me } }],
+            },
+          },
+        }),
+        // Whoever requested it accepts the approved quote before it goes to the school (Will, 2026-12-01).
+        findQuotes({
+          status: 'APPROVED',
+          requesterAcceptedAt: null,
+          scenario: { request: { status: 'QUOTING', requesterId: me } },
+        }),
+        findQuotes({
+          status: 'APPROVED',
+          requesterAcceptedAt: { not: null },
+          scenario: {
+            request: { status: 'QUOTING', OR: [{ assigneeId: me }, officesWith(user, ['OFFICE_ADMIN'])] },
+          },
+        }),
+        // Same rule as canRecordOutcome: sent proposals waiting for the client's answer.
+        findRequests({ status: 'SENT', OR: [{ assigneeId: me }, officesWith(user, ['OFFICE_ADMIN'])] }),
+      ]);
     const fromQuotes = (kind: TaskKind, qs: typeof returned) =>
       qs.map((q) => task(kind, q.scenario.request, q));
     return [
@@ -570,6 +578,7 @@ export class DashboardController {
       ...toQuote.map((r) => task('QUOTE', r)),
       ...fromQuotes('FIX_QUOTE', returned),
       ...fromQuotes('APPROVE', toApprove),
+      ...fromQuotes('ACCEPT', toAccept),
       ...fromQuotes('SEND', toSend),
       ...awaitingClient.map((r) => task('RECORD_OUTCOME', r)),
     ];

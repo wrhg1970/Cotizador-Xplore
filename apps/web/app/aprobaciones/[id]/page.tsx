@@ -21,6 +21,7 @@ const FREQUENCY: Record<string, string> = { MONTHLY: 'mensual', BIWEEKLY: 'quinc
 const REJECTED_PREFIX = 'Rechazada: '; // same marker as the API's quotes controller
 const CORRECTION_PREFIX = 'En corrección por el autorizador'; // same marker as the API's signatures.ts
 const REVOKED_PREFIX = 'Aprobación revocada: ';
+const REVISION_PREFIX = 'Revisión solicitada: '; // the requester turned the approved quote down
 
 /** Effective margin over price, after Finance's rounding; null while FX is missing. */
 const marginOf = (v: QuoteDto) =>
@@ -296,6 +297,7 @@ export default function DecisionPage() {
                     {v.reviews.map((r) => {
                       const rejected = r.decision === 'RETURNED' && r.comment?.startsWith(REJECTED_PREFIX);
                       const revoked = r.decision === 'RETURNED' && r.comment?.startsWith(REVOKED_PREFIX);
+                      const revision = r.decision === 'RETURNED' && r.comment?.startsWith(REVISION_PREFIX);
                       const label =
                         r.decision === 'APPROVED'
                           ? 'Aprobar'
@@ -303,16 +305,20 @@ export default function DecisionPage() {
                             ? 'Rechazar'
                             : revoked
                               ? 'Revocar aprobación'
-                              : r.comment?.startsWith(CORRECTION_PREFIX)
-                                ? 'Corregir'
-                                : 'Devolver';
+                              : revision
+                                ? 'Pidió revisión el solicitante'
+                                : r.comment?.startsWith(CORRECTION_PREFIX)
+                                  ? 'Corregir'
+                                  : 'Devolver';
                       const comment = rejected
                         ? r.comment!.slice(REJECTED_PREFIX.length)
                         : revoked
                           ? r.comment!.slice(REVOKED_PREFIX.length)
-                          : r.comment?.startsWith(CORRECTION_PREFIX)
-                            ? r.comment.slice(CORRECTION_PREFIX.length).replace(/^: /, '')
-                            : r.comment;
+                          : revision
+                            ? r.comment!.slice(REVISION_PREFIX.length)
+                            : r.comment?.startsWith(CORRECTION_PREFIX)
+                              ? r.comment.slice(CORRECTION_PREFIX.length).replace(/^: /, '')
+                              : r.comment;
                       return (
                         <li key={r.at}>
                           <span>

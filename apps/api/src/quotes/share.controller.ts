@@ -99,6 +99,8 @@ export class ProposalShareController {
     this.assertSender(user, r);
     if (!SHAREABLE.includes(v.status) || !OPEN.includes(r.status))
       throw new ForbiddenException('Solo se comparte una cotización autorizada de una solicitud abierta');
+    if (v.status === 'APPROVED' && !v.requesterAcceptedAt)
+      throw new ForbiddenException('Falta que quien solicitó la cotización la acepte');
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + body.days * 86_400_000);
     const share = await this.prisma.$transaction(async (tx) => {
