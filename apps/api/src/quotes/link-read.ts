@@ -75,7 +75,13 @@ function getOnce(
       {
         lookup: safeLookup,
         timeout: 10_000,
-        headers: { 'user-agent': 'CotizadorBot/1.0', accept: want.accept, 'accept-encoding': 'identity' },
+        headers: {
+          // Some hosts answer a bare bot name with a challenge page; still say who we are.
+          'user-agent': 'Mozilla/5.0 (compatible; CotizadorBot/1.0)',
+          accept: want.accept,
+          'accept-language': 'es-MX,es;q=0.9,en;q=0.8',
+          'accept-encoding': 'identity',
+        },
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -105,6 +111,14 @@ function getOnce(
   });
 }
 
+/** 202/401/403/429/503 are what anti-bot walls (SiteGround, Cloudflare, AWS WAF) answer to a server. */
+export function statusMessage(status: number): string {
+  if ([202, 401, 403, 429, 503].includes(status))
+    return 'Ese sitio no deja que lo leamos automáticamente (tiene protección contra robots). Prueba otra página del mismo sitio o copia la información a mano.';
+  if (status === 404 || status === 410) return 'Esa página no existe; revisa la liga';
+  return `La página respondió ${status}; revisa la liga o prueba más tarde`;
+}
+
 /** GET of a public https resource, following up to 3 https redirects (each one checked again). */
 async function fetchPublic(raw: string, want: Want): Promise<{ url: URL; body: Buffer }> {
   let url = new URL(raw);
@@ -121,7 +135,7 @@ async function fetchPublic(raw: string, want: Want): Promise<{ url: URL; body: B
       url = new URL(res.location, url);
       continue;
     }
-    if (res.status !== 200) throw new SheetImportError(`La página respondió ${res.status}`);
+    if (res.status !== 200) throw new SheetImportError(statusMessage(res.status));
     if (!want.type.test(res.type)) throw new SheetImportError(want.notType);
     return { url, body: res.body };
   }
