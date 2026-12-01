@@ -148,11 +148,6 @@ export function ProposalView({
               'Por definir'
             )}
           </p>
-          {p.pricePerParticipantMxn && (
-            <p className="muted">
-              ≈ {thousands(p.pricePerParticipantMxn)} MXN aproximado, al tipo de cambio del día
-            </p>
-          )}
         </div>
         <div className="pv-price-aside">
           <div>
@@ -344,8 +339,6 @@ export function ProposalView({
         <h2>Vigencia y condiciones</h2>
         <p className="pv-cond">
           Propuesta válida hasta el {fmtDate(p.validUntil)}.
-          {p.pricePerParticipantMxn &&
-            ' El monto en pesos es aproximado y se ajusta al tipo de cambio del día de cada pago.'}
           {p.assumptions && (
             <>
               {'\n\n'}

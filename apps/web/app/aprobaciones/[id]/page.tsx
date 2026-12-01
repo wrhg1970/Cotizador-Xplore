@@ -27,7 +27,7 @@ const marginOf = (v: QuoteDto) =>
   v.totals && Number(v.totals.groupPrice) > 0
     ? Number(v.totals.groupMargin) / Number(v.totals.groupPrice)
     : null;
-/** Price per student in MXN when the version has its rate, else in its sale currency. */
+/** Price per student in MXN, only to compare scenarios sold in different currencies. */
 const mxnPrice = (v: QuoteDto) =>
   v.saleCurrency === 'MXN' ? v.totals?.pricePerParticipant : v.totals?.pricePerParticipantMxn;
 const fx = (v: QuoteDto) =>
@@ -165,7 +165,7 @@ export default function DecisionPage() {
                     <th className="num">Aforo (Δ)</th>
                     <th className="num">TC aplicado</th>
                     <th className="num">Comisión / margen (Δ)</th>
-                    <th className="num">Precio / alumno MXN (Δ)</th>
+                    <th className="num">Precio / alumno (Δ)</th>
                     <th className="num">Utilidad total grupo</th>
                     <th>Plan de pagos configurado</th>
                   </tr>
@@ -175,10 +175,11 @@ export default function DecisionPage() {
                     const v = s.latest;
                     const m = marginOf(v);
                     const bm = marginOf(base);
-                    const p = mxnPrice(v);
-                    const bp = mxnPrice(base);
-                    const pCur =
-                      v.saleCurrency === 'MXN' || v.totals?.pricePerParticipantMxn ? 'MXN' : v.saleCurrency;
+                    // Same currency as the base: Δ in the course currency; otherwise Δ in MXN.
+                    const same = v.saleCurrency === base.saleCurrency;
+                    const p = same ? v.totals?.pricePerParticipant : mxnPrice(v);
+                    const bp = same ? base.totals?.pricePerParticipant : mxnPrice(base);
+                    const dCur = same ? v.saleCurrency : 'MXN';
                     return (
                       <tr key={s.id}>
                         <th scope="row">
@@ -203,15 +204,21 @@ export default function DecisionPage() {
                           )}
                         </td>
                         <td className="num strong">
-                          {amount(p ?? v.totals?.pricePerParticipant, pCur)}
+                          {amount(v.totals?.pricePerParticipant, v.saleCurrency)}
+                          {v.saleCurrency !== 'MXN' && v.totals?.pricePerParticipantMxn && (
+                            <div className="muted fine">
+                              ≈ {amount(v.totals.pricePerParticipantMxn, 'MXN')}
+                            </div>
+                          )}
                           {i > 0 && p && bp && (
-                            <Delta>{signed(Number(p) - Number(bp), (x) => amount(String(x), ''))}</Delta>
+                            <Delta>{signed(Number(p) - Number(bp), (x) => amount(String(x), dCur))}</Delta>
                           )}
                         </td>
                         <td className="num ok">
-                          {v.totals?.groupMarginMxn
-                            ? amount(v.totals.groupMarginMxn, 'MXN')
-                            : amount(v.totals?.groupMargin, v.saleCurrency)}
+                          {amount(v.totals?.groupMargin, v.saleCurrency)}
+                          {v.saleCurrency !== 'MXN' && v.totals?.groupMarginMxn && (
+                            <div className="muted fine">≈ {amount(v.totals.groupMarginMxn, 'MXN')}</div>
+                          )}
                         </td>
                         <td>{plan(v)}</td>
                       </tr>

@@ -283,7 +283,7 @@ export function PaymentPlan({
                     <th className="num">Por estudiante ({cur})</th>
                     {mxn && <th className="num">Estimado por estudiante (MXN)</th>}
                     <th className="num">
-                      Recaudación grupal ({draft.participants} est.{mxn ? ', MXN' : `, ${cur}`})
+                      Recaudación grupal ({draft.participants} est., {cur})
                     </th>
                   </tr>
                 </thead>
@@ -326,7 +326,7 @@ export function PaymentPlan({
                           )}
                         </td>
                         {mxn && <td className="num">{m2(r.amount.mul(mxn))}</td>}
-                        <td className="num">{m2(mxn ? group(r.amount).mul(mxn) : group(r.amount))}</td>
+                        <td className="num">{m2(group(r.amount))}</td>
                       </tr>
                     );
                   })}
@@ -335,9 +335,7 @@ export function PaymentPlan({
                     <td className="num">100.00%</td>
                     <td className="num">{thousands(live.price)}</td>
                     {mxn && <td className="num">{m2(new D(live.price).mul(mxn))}</td>}
-                    <td className="num">
-                      {m2(mxn ? group(new D(live.price)).mul(mxn) : group(new D(live.price)))}
-                    </td>
+                    <td className="num">{m2(group(new D(live.price)))}</td>
                   </tr>
                 </tbody>
               </table>
