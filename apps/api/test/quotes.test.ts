@@ -137,6 +137,25 @@ describe('scenarios (US-029, US-030, US-031)', () => {
     await newScenario(c.advisor).expect(404); // advisors never see internal costs
   });
 
+  it('names the blank field in Spanish when a concept has no name', async () => {
+    const v = (await newScenario(c.quoter).expect(201)).body.latest;
+    const line = {
+      category: 'PER_PARTICIPANT',
+      description: ' ',
+      quantity: '1',
+      unitCost: '10',
+      currency: 'EUR',
+    };
+    const res = await api()
+      .patch(`/api/v1/quotes/${v.id}`)
+      .set('Cookie', c.quoter)
+      .send({ lines: [line], rowVersion: v.rowVersion })
+      .expect(400);
+    expect(res.body.details).toEqual([
+      { path: 'lines.0.description', message: 'Concepto 1 (nombre): No puede quedar vacío' },
+    ]);
+  });
+
   it('edits a draft, calculates like the Finance sheet and guards concurrency', async () => {
     const s = (await newScenario(c.quoter).expect(201)).body;
     const v = s.latest;

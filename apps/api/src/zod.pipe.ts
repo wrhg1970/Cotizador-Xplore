@@ -1,5 +1,6 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 import type { z } from 'zod';
+import { fieldLabel } from '@ee/contracts';
 
 export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.infer<T>> {
   constructor(private readonly schema: T) {}
@@ -10,7 +11,10 @@ export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.in
       throw new BadRequestException({
         code: 'VALIDATION_ERROR',
         message: 'Datos inválidos',
-        details: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        details: parsed.error.issues.map((i) => {
+          const where = fieldLabel(i.path);
+          return { path: i.path.join('.'), message: where ? `${where}: ${i.message}` : i.message };
+        }),
       });
     }
     return parsed.data;
