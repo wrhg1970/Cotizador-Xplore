@@ -59,7 +59,6 @@ test('approver corrects a quote, signs it and a second approver authorizes it', 
 
   const quo = await pageFor(quoter.cookie);
   await quo.goto(`/cotizaciones/${version.id}`);
-  await quo.getByRole('tab', { name: 'Autorización' }).click();
   await quo.getByRole('button', { name: 'Enviar a autorización', exact: true }).click();
   await expect(quo.locator('.badge')).toHaveText('En revisión');
 
@@ -72,7 +71,6 @@ test('approver corrects a quote, signs it and a second approver authorizes it', 
   aur.once('dialog', (d) => void d.accept('Ajusto el hotel'));
   await card.getByRole('button', { name: 'Corregir' }).click();
   await expect(aur).toHaveURL(new RegExp(`/cotizaciones/${version.id}`));
-  await aur.getByRole('tab', { name: 'Autorización' }).click();
   await expect(aur.getByRole('button', { name: 'Devolver al cotizador' })).toBeVisible();
   await aur.getByRole('button', { name: 'Firmar y enviar a autorización' }).click();
   await expect(aur.locator('.badge')).toHaveText('En revisión');
@@ -101,7 +99,6 @@ test('approver corrects a quote, signs it and a second approver authorizes it', 
 
   // Approved: correcting it freezes v1 and opens v2 for Beto.
   await bet.goto(`/cotizaciones/${version.id}`);
-  await bet.getByRole('tab', { name: 'Autorización' }).click();
   await bet.screenshot({ path: 'test-results/firmas-aprobada.png', fullPage: true });
   bet.once('dialog', (d) => void d.accept(''));
   await bet.getByRole('button', { name: 'Corregir' }).click();

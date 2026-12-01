@@ -1700,7 +1700,8 @@ dialog.welcome ol {
   padding: 4px 12px;
   font-size: 0.78rem;
 }
-.auth-strip button.link {
+.auth-strip button.link,
+.send-box button.link {
   padding: 0;
   border: 0;
   background: none;
@@ -3021,31 +3022,94 @@ table.compare thead th.picked {
   }
 }
 
-/* Quote page, bottom: scenarios, then Autorización / Envío al colegio / Expediente in sub-tabs. */
+/* Quote page, bottom: one step at a time (authorize, send, sold/lost); the rest folded (Will, 2026-12-01). */
 .flow > .card + .card {
   margin-top: 12px;
 }
-.flow [role='tabpanel'] > section {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+.flow > .card {
+  padding: 20px 24px;
+}
+.flow-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.flow-head h2 {
+  margin: 0;
+}
+.flow-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.flow-steps li + li::before {
+  content: '→';
+  margin-right: 22px;
+  color: var(--muted);
+}
+.flow-steps .done {
+  color: #17663a;
+}
+.flow-steps .on {
+  color: var(--accent);
+  font-weight: 700;
 }
 .flow h3 {
   font-size: 0.9rem;
-  margin: 10px 0 6px;
+  margin: 0 0 4px;
+}
+.send-box {
+  border: 1px solid #f5c9ad;
+  background: #fff8f3;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 8px;
+}
+.send-box > .row {
+  margin: 14px 0 0;
 }
 .send-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px 12px;
+  gap: 10px 14px;
   align-items: end;
+  margin-top: 12px;
 }
-.send-form .wide {
-  grid-column: 1 / -1;
+.send-form.two {
+  grid-template-columns: 2fr 3fr;
 }
-.send-form > button {
-  justify-self: start;
-  white-space: nowrap;
+.flow-fold {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+.flow-fold:last-child {
+  padding-bottom: 0;
+}
+.flow-fold > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.flow-fold[open] > summary {
+  margin-bottom: 10px;
+}
+@media (max-width: 700px) {
+  .send-form.two {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .send-box {
+    background: #2a1a10;
+    border-color: #6b3a1c;
+  }
 }
 /* Quote screen: one row with the request's scenarios, their tools and the quote actions (icons + tooltip). */
 .scenario-bar {
@@ -4093,4 +4157,8 @@ article.proposal .pv-wt {
 .ficha-more summary.button {
   color: var(--text);
   padding: 6px 12px;
+}
+/* The fold's summary already names the share links; the section keeps its h3 as accessible name. */
+.flow-fold > section > h3:first-child {
+  display: none;
 }

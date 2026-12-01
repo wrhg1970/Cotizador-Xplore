@@ -73,8 +73,6 @@ const TAB_LABEL: Record<Exclude<Tab, 'bitacora'>, string> = {
   importar: 'Importar hoja',
 };
 /** Bottom card: what happens after the sheet, one step per sub-tab. */
-type FlowTab = 'autorizacion' | 'envio' | 'expediente';
-const FLOW_TABS: FlowTab[] = ['autorizacion', 'envio', 'expediente'];
 
 // The Bitácora has no tab: the header's button opens it.
 const TABS = ['hoja', 'conceptos', 'pagos', 'volumen', 'propuesta', 'importar'] as const;
@@ -146,7 +144,7 @@ export default function QuoteEditorPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
-  const [flowTab, setFlowTab] = useState<FlowTab | null>(null);
+  const [manualSend, setManualSend] = useState(false);
   const [block, setBlock] = useState<BlockTab>(SHEET_BLOCKS[0]!.category);
   const [folded, setFolded] = useState<LineCategory[]>([]);
 
@@ -317,16 +315,14 @@ export default function QuoteEditorPage() {
   const approvedHere = !!scenarios
     .find((s) => s.id === q.scenarioId)
     ?.versions.some((v) => v.status === 'APPROVED');
-  const toApproval = () => {
-    setFlowTab('autorizacion');
-    document.getElementById('autorizacion')?.scrollIntoView({ behavior: 'smooth' });
+  const toHistory = () => {
+    const h = document.getElementById('historial') as HTMLDetailsElement | null;
+    if (h) h.open = true;
+    h?.scrollIntoView({ behavior: 'smooth' });
   };
+  const toSend = () => document.getElementById('autorizacion')?.scrollIntoView({ behavior: 'smooth' });
   const canShare =
     works && !!req && isAuthorized(q.status) && ['QUOTING', 'SENT', 'WON'].includes(req.status);
-  // Open the step that is next: authorize, then send, then the record of what was sent.
-  const flow: FlowTab =
-    flowTab ??
-    (q.status === 'APPROVED' && works ? 'envio' : q.deliveries.length > 0 ? 'expediente' : 'autorizacion');
   const approval = [...q.reviews].reverse().find((r) => r.decision === 'APPROVED');
   const returnWithComment = () => {
     const comment = window.prompt('Motivo de la devolución (obligatorio):')?.trim();
@@ -353,7 +349,7 @@ export default function QuoteEditorPage() {
         {q.reviews.length > 0 && (
           <>
             {' · '}
-            <button type="button" className="link" onClick={toApproval}>
+            <button type="button" className="link" onClick={toHistory}>
               Historial ({q.reviews.length})
             </button>
           </>
@@ -390,8 +386,8 @@ export default function QuoteEditorPage() {
           </button>
         )}
         {works && q.status === 'APPROVED' && (
-          <button type="button" onClick={toApproval}>
-            Registrar envío al colegio →
+          <button type="button" onClick={toSend}>
+            Enviar al colegio →
           </button>
         )}
         {q.status === 'SENT' && (
@@ -402,17 +398,6 @@ export default function QuoteEditorPage() {
       </span>
     </div>
   );
-  const FLOW_LABEL: Record<FlowTab, string> = {
-    autorizacion: 'Autorización',
-    envio: 'Envío al colegio',
-    expediente: 'Expediente',
-  };
-  const flowPanel = (t: FlowTab) => ({
-    id: `flow-panel-${t}`,
-    role: 'tabpanel',
-    'aria-labelledby': `flow-tab-${t}`,
-    hidden: flow !== t,
-  });
 
   /** Approval steps (US-071..074); submitting saves pending edits first. */
   async function act(action: string, body: object = {}) {
@@ -1326,44 +1311,18 @@ export default function QuoteEditorPage() {
 
       <div className="ficha flow">
         <section className="card" aria-labelledby="autorizacion">
-          <h2 id="autorizacion">Autorización y envío</h2>
-          <div role="tablist" aria-label="Autorización, envío y expediente" className="tabs">
-            {FLOW_TABS.map((t) => (
-              <button
-                key={t}
-                id={`flow-tab-${t}`}
-                role="tab"
-                aria-selected={flow === t}
-                aria-controls={`flow-panel-${t}`}
-                tabIndex={flow === t ? 0 : -1}
-                onClick={() => setFlowTab(t)}
-                onKeyDown={(e) => {
-                  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                  if (!step) return;
-                  const next = FLOW_TABS[(FLOW_TABS.indexOf(t) + step + 3) % 3]!;
-                  setFlowTab(next);
-                  document.getElementById(`flow-tab-${next}`)?.focus();
-                }}
-              >
-                {FLOW_LABEL[t]}
-                {t === 'expediente' && q.deliveries.length > 0 && (
-                  <span className="tab-count">{q.deliveries.length}</span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          <div {...flowPanel('autorizacion')}>
-            <div className="row">
+          <div className="flow-head">
+            <h2 id="autorizacion">
+              {!isAuthorized(q.status)
+                ? 'Autorización'
+                : q.status === 'APPROVED'
+                  ? 'Enviar al colegio'
+                  : 'Envío al colegio'}
+            </h2>
+            <span className="row">
               <Link className="button secondary" href={`/cotizaciones/${q.id}/propuesta`}>
                 {isAuthorized(q.status) ? 'Ver propuesta para compartir' : 'Vista previa de la propuesta'}
               </Link>
-              {pickedElsewhere && ['DRAFT', 'RETURNED', 'IN_REVIEW'].includes(q.status) && (
-                <p className="legend" role="status" style={{ flexBasis: '100%', margin: 0 }}>
-                  Ya está aprobado el escenario «{pickedElsewhere.name}». Solo puede haber uno por solicitud:
-                  este no se puede enviar a autorización ni autorizar mientras aquel siga aprobado.
-                </p>
-              )}
               {correcting && (
                 <button
                   className="secondary"
@@ -1408,62 +1367,90 @@ export default function QuoteEditorPage() {
                   Guardar como plantilla
                 </button>
               )}
-            </div>
-            <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />
-            {q.reviews.length > 0 && (
-              <ol className="timeline">
-                {q.reviews.map((r, i) => (
-                  <li key={i}>
-                    {reviewVerb(r)} · {r.reviewer} <span className="muted">{fmtDateTime(r.at)}</span>
-                    {r.comment && <p style={{ margin: '4px 0 0' }}>{r.comment}</p>}
-                  </li>
-                ))}
-              </ol>
-            )}
+            </span>
           </div>
 
-          <div {...flowPanel('envio')}>
-            {!isAuthorized(q.status) ? (
+          {/* Will (2026-12-01): one step at a time; the next one is the only thing open. */}
+          <ol className="flow-steps" aria-label="Pasos">
+            <li className={isAuthorized(q.status) ? 'done' : 'on'}>
+              {isAuthorized(q.status)
+                ? `✓ Autorizada${approval ? ` · ${approval.reviewer} · ${fmtDateTime(approval.at)}` : ''}`
+                : `1 · Autorización · ${QUOTE_STATUS_LABEL[q.status]}`}
+            </li>
+            <li className={q.status === 'APPROVED' ? 'on' : q.deliveries.length > 0 ? 'done' : ''}>
+              {q.deliveries.length > 0 ? '✓ Enviada al colegio' : '2 · Enviar al colegio'}
+            </li>
+            <li className={q.status === 'SENT' ? 'on' : ''}>3 · Vendida o perdida</li>
+          </ol>
+
+          {!isAuthorized(q.status) && (
+            <>
+              {pickedElsewhere && ['DRAFT', 'RETURNED', 'IN_REVIEW'].includes(q.status) && (
+                <p className="legend" role="status">
+                  Ya está aprobado el escenario «{pickedElsewhere.name}». Solo puede haber uno por solicitud:
+                  este no se puede enviar a autorización ni autorizar mientras aquel siga aprobado.
+                </p>
+              )}
+              <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />
               <p className="muted">
-                Se habilita cuando el escenario esté aprobado. Primero envíalo a autorización en la pestaña
-                Autorización.
+                El envío al colegio se habilita cuando el escenario esté aprobado. Usa el botón de la franja
+                de autorización, arriba.
               </p>
-            ) : (
-              <>
-                {approval && (
-                  <p className="muted">
-                    Aprobada por {approval.reviewer} el {fmtDateTime(approval.at)}
-                  </p>
-                )}
-                {works && q.status === 'APPROVED' && <h3>Registrar envío al cliente</h3>}
-                {works && q.status === 'APPROVED' && (
-                  <form
-                    className="send-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const f = new FormData(e.currentTarget);
-                      void act('send', {
-                        recipients: String(f.get('recipients')).trim(),
-                        channel: f.get('channel'),
-                        sentOn: f.get('sentOn'),
-                        notes: String(f.get('notes') ?? '').trim() || undefined,
-                        emailClient: f.get('emailClient') === 'on',
-                        message: String(f.get('message') ?? '').trim() || undefined,
-                      });
-                    }}
-                  >
+            </>
+          )}
+
+          {q.status === 'APPROVED' &&
+            (works ? (
+              <form
+                key={manualSend ? 'manual' : 'email'}
+                className="send-box"
+                aria-labelledby="send-title"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  const message = String(f.get('message') ?? '').trim() || undefined;
+                  void act(
+                    'send',
+                    manualSend
+                      ? {
+                          recipients: String(f.get('recipients')).trim(),
+                          channel: f.get('channel'),
+                          sentOn: f.get('sentOn'),
+                          notes: String(f.get('notes') ?? '').trim() || undefined,
+                        }
+                      : {
+                          recipients: String(f.get('recipients')).trim(),
+                          channel: 'EMAIL',
+                          sentOn: today(),
+                          emailClient: true,
+                          message,
+                        },
+                  );
+                }}
+              >
+                <h3 id="send-title">
+                  {manualSend ? 'Registrar un envío que ya hiciste' : 'Mandar la propuesta por correo'}
+                </h3>
+                <p className="muted">
+                  {manualSend
+                    ? 'Solo queda anotado en el expediente; el cotizador no manda nada.'
+                    : 'El colegio recibe un correo con la liga a la propuesta (sin costos internos), vigente 30 días.'}
+                </p>
+                {manualSend ? (
+                  <div className="send-form">
                     <label>
                       Enviada a
                       <input
                         name="recipients"
                         required
                         maxLength={500}
+                        defaultValue={req?.contactEmail ?? ''}
                         placeholder="correo o nombre del contacto"
                       />
                     </label>
                     <label>
                       Medio
-                      <select name="channel" defaultValue="EMAIL">
+                      <select name="channel" defaultValue="WHATSAPP">
                         {Object.entries(CHANNEL_LABEL).map(([v, label]) => (
                           <option key={v} value={v}>
                             {label}
@@ -1479,33 +1466,80 @@ export default function QuoteEditorPage() {
                       Notas
                       <input name="notes" maxLength={2000} />
                     </label>
-                    <label className="inline wide">
-                      <input name="emailClient" type="checkbox" />
-                      Mandar el correo al colegio desde el cotizador (con liga a la propuesta por 30 días)
+                  </div>
+                ) : (
+                  <div className="send-form two">
+                    <label>
+                      Correo del colegio
+                      <input
+                        name="recipients"
+                        required
+                        maxLength={500}
+                        defaultValue={req?.contactEmail ?? ''}
+                        placeholder="uno o varios, separados por coma"
+                      />
                     </label>
-                    <label className="wide">
-                      Mensaje para el colegio (opcional)
-                      <textarea name="message" maxLength={2000} rows={2} />
+                    <label>
+                      Mensaje (opcional)
+                      <input name="message" maxLength={2000} />
                     </label>
-                    <button>Registrar envío al cliente</button>
-                  </form>
+                  </div>
                 )}
-                <ShareLinks quoteId={q.id} canShare={canShare} canRevoke={works} />
-                {!works && (
-                  <p className="muted">Solo el cotizador asignado o un administrador registra el envío.</p>
-                )}
-              </>
-            )}
-          </div>
-
-          <div {...flowPanel('expediente')}>
-            <p className="muted">Todo lo que se mandó al colegio con esta versión.</p>
-            <p>
-              <Link href={`/cotizaciones/${q.id}/propuesta`}>Propuesta para el cliente (PDF / liga)</Link>
-            </p>
-            {q.deliveries.length === 0 ? (
-              <p className="muted">Aún no se registra ningún envío.</p>
+                <p className="row">
+                  <button>{manualSend ? 'Registrar envío al cliente' : 'Enviar al colegio'}</button>
+                  <span className="muted">
+                    {manualSend ? '¿Mejor por correo? ' : '¿Ya la mandaste por WhatsApp o en persona? '}
+                    <button type="button" className="link" onClick={() => setManualSend(!manualSend)}>
+                      {manualSend ? 'Mandarla desde el cotizador' : 'Solo registrar el envío'}
+                    </button>
+                  </span>
+                </p>
+              </form>
             ) : (
+              <p className="muted">Solo el cotizador asignado o un administrador registra el envío.</p>
+            ))}
+
+          {isAuthorized(q.status) && (canShare || q.deliveries.length > 0) && (
+            <details className="flow-fold">
+              <summary>
+                <strong>Liga para compartir</strong>
+                <span className="muted"> · para mandarla tú por WhatsApp u otro medio</span>
+              </summary>
+              <ShareLinks quoteId={q.id} canShare={canShare} canRevoke={works} />
+            </details>
+          )}
+          {q.reviews.length > 0 && (
+            <details className="flow-fold" id="historial">
+              <summary>
+                <strong>Historial de autorización</strong>
+                <span className="muted">
+                  {' · '}
+                  {q.reviews.length} {q.reviews.length === 1 ? 'movimiento' : 'movimientos'}
+                </span>
+              </summary>
+              {isAuthorized(q.status) && <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />}
+              <ol className="timeline">
+                {q.reviews.map((r, i) => (
+                  <li key={i}>
+                    {reviewVerb(r)} · {r.reviewer} <span className="muted">{fmtDateTime(r.at)}</span>
+                    {r.comment && <p style={{ margin: '4px 0 0' }}>{r.comment}</p>}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+          <details className="flow-fold" open={q.status === 'SENT' || undefined}>
+            <summary>
+              <strong>Expediente</strong>
+              <span className="muted">
+                {' · '}
+                {q.deliveries.length === 0
+                  ? 'aún sin envíos'
+                  : `${q.deliveries.length} ${q.deliveries.length === 1 ? 'envío' : 'envíos'}`}
+              </span>
+            </summary>
+            <p className="muted">Todo lo que se mandó al colegio con esta versión.</p>
+            {q.deliveries.length > 0 && (
               <ul>
                 {q.deliveries.map((d, i) => (
                   <li key={i}>
@@ -1525,7 +1559,7 @@ export default function QuoteEditorPage() {
                 meId={me?.id}
               />
             )}
-          </div>
+          </details>
         </section>
       </div>
     </>
