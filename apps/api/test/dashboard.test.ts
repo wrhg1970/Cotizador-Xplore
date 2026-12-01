@@ -11,7 +11,14 @@ const dashboard = async (cookie: string) =>
   (await api().get('/api/v1/dashboard').set('Cookie', cookie).expect(200)).body as {
     tasks: { kind: string; requestId: string; quoteId: string | null }[];
     offices: { id: string; byStatus: Record<string, number> }[];
-    requests: { id: string; stage: number; role: string; scenarios: number; price: unknown }[];
+    requests: {
+      id: string;
+      stage: number;
+      role: string;
+      scenarios: number;
+      price: unknown;
+      proposalQuoteId: string | null;
+    }[];
   };
 const card = async (cookie: string, requestId: string) =>
   (await dashboard(cookie)).requests.find((r) => r.id === requestId);
@@ -64,7 +71,12 @@ describe('dashboard "Mi trabajo" (Sprint C)', () => {
     const id = await newRequest('Roma 2027');
     expect(await kinds(c.advisor, id)).toEqual(['SUBMIT_REQUEST']);
     expect(await kinds(c.adminA, id)).toEqual([]); // drafts stay private
-    expect(await card(c.advisor, id)).toMatchObject({ stage: 1, role: 'REQUESTER', price: null });
+    expect(await card(c.advisor, id)).toMatchObject({
+      stage: 1,
+      role: 'REQUESTER',
+      price: null,
+      proposalQuoteId: null,
+    });
     expect(await card(c.adminA, id)).toBeUndefined();
 
     await api()
@@ -120,7 +132,12 @@ describe('dashboard "Mi trabajo" (Sprint C)', () => {
     expect(await kinds(c.quoter, id)).toEqual([]); // waiting on the approver now
     expect(await kinds(c.approver, id)).toEqual(['APPROVE']);
     expect(await kinds(c.adminA, id)).toEqual([]); // admins are not approvers
-    expect(await card(c.quoter, id)).toMatchObject({ stage: 2, role: 'ASSIGNEE', scenarios: 1 });
+    expect(await card(c.quoter, id)).toMatchObject({
+      stage: 2,
+      role: 'ASSIGNEE',
+      scenarios: 1,
+      proposalQuoteId: null,
+    });
 
     const inReview = await prisma.quoteVersion.findUniqueOrThrow({ where: { id: ready.id } });
     await api()
@@ -150,6 +167,7 @@ describe('dashboard "Mi trabajo" (Sprint C)', () => {
     expect(await card(c.adminA, id)).toMatchObject({
       stage: 3,
       price: { amount: '1000.00', currency: 'MXN' },
+      proposalQuoteId: ready.id, // Inicio opens this version's client proposal
     });
   });
 
