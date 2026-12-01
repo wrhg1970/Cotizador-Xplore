@@ -4169,12 +4169,27 @@ article.proposal .pv-wt {
 /* Proposal links and paragraphs (Will, 2026-12-01): cards that open the link, a note under each list. */
 .link-row {
   display: grid;
-  grid-template-columns: 22px 1fr 1.6fr auto auto;
+  grid-template-columns: 22px 1fr 1.6fr auto;
   align-items: center;
   gap: 6px;
   margin: 4px 0;
 }
 .link-row input {
+  font-size: 0.8rem;
+}
+/* "Leer liga" above the proposal sub-tabs (Will, 2026-12-01, option A). */
+.link-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border: 1px solid #bcd3e6;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+}
+.link-bar input {
+  flex: 1;
   font-size: 0.8rem;
 }
 .link-found {

@@ -34,7 +34,7 @@ import {
   type SheetReader,
   sheetToText,
 } from './sheet-import.js';
-import { fetchPublicPage, htmlToText, normalizePage } from './link-read.js';
+import { fetchPublicPage, htmlToText, normalizePage, pageImages } from './link-read.js';
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 
@@ -98,7 +98,7 @@ export class SheetImportController {
     return proposal;
   }
 
-  /** "✨ Leer liga" (Will, 2026-12-01): a public web page → proposed Incluye, No incluye, párrafo, itinerario. */
+  /** "✨ Leer liga" (Will, 2026-12-01): a public web page → proposed photos, Incluye, No incluye, párrafo, itinerario. */
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(':id/read-link')
   async readLink(
@@ -109,8 +109,11 @@ export class SheetImportController {
   ) {
     const v = await this.editable(user, id);
     let page: string;
+    let images: string[];
     try {
-      page = htmlToText(await fetchPublicPage(body.url));
+      const { url, html } = await fetchPublicPage(body.url);
+      page = htmlToText(html);
+      images = pageImages(html, url);
     } catch (e) {
       if (e instanceof SheetImportError)
         throw new BadRequestException({ code: 'LINK_READ', message: e.message });
@@ -134,9 +137,10 @@ export class SheetImportController {
         host: new URL(body.url).hostname,
         includes: info.includes.length,
         itinerary: info.itinerary.length,
+        images: images.length,
       },
     });
-    return info;
+    return { ...info, images };
   }
 
   /** Draft or returned version the user may work on, with the AI configured. */
