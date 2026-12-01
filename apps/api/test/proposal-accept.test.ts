@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FakeMailer, FakeOidc, loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
+import {
+  FakeMailer,
+  FakeOidc,
+  loginAs,
+  makeApp,
+  makeOffice,
+  makeUser,
+  prisma,
+  markAccepted,
+} from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 const mailer = new FakeMailer();
@@ -92,6 +101,7 @@ async function sharedProposal(send: boolean) {
   ).body;
   const s = (await act(c.quoter!, v.id, 'submit', { rowVersion: draft.rowVersion }).expect(201)).body;
   const a = (await act(c.approver!, v.id, 'approve', { rowVersion: s.rowVersion }).expect(201)).body;
+  await markAccepted(v.id);
   if (send)
     await act(c.quoter!, v.id, 'send', {
       rowVersion: a.rowVersion,

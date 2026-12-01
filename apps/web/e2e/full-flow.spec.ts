@@ -74,15 +74,37 @@ test('full flow: login, quote, authorize, send and win', async ({ browser, page 
   await expect(apr).toHaveURL(/\/solicitudes\//);
   await expect(apr.getByText('✓ Cotización aprobada')).toBeVisible();
 
-  // 5. Quoter records the send.
+  // 5. Will (2026-12-01): the advisor who requested it accepts it from Inicio before it goes out.
   await quo.reload();
+  await expect(quo.getByRole('button', { name: '🔒 Enviar al colegio' })).toBeDisabled();
+  await expect(quo.getByRole('status', { name: 'Estado de autorización' })).toContainText(
+    'Esperando aceptación de Ana Vende',
+  );
+  await quo.locator('.quote-head').screenshot({ path: 'test-results/aceptacion-cotizador.png' });
+  await adv.goto('/inicio');
+  await adv
+    .getByRole('link', { name: /Por aceptar/ })
+    .first()
+    .click();
+  await expect(adv).toHaveURL(/\/propuesta$/);
+  await adv
+    .getByRole('status', { name: 'Aceptación' })
+    .screenshot({ path: 'test-results/aceptacion-solicitante.png' });
+  await adv.getByRole('button', { name: '✓ Aceptar' }).click();
+  await expect(adv.getByRole('status', { name: 'Aceptación' })).toContainText('Ya la aceptaste');
+
+  // 6. Quoter records the send.
+  await quo.reload();
+  await expect(quo.getByRole('status', { name: 'Estado de autorización' })).toContainText(
+    'Aceptó · Ana Vende',
+  );
   await quo.getByRole('button', { name: 'Solo registrar el envío' }).click();
   await quo.getByLabel('Enviada a').fill('direccion@colegio.example');
   await quo.getByLabel('Medio').selectOption({ label: 'Correo' });
   await quo.getByRole('button', { name: 'Registrar envío al cliente' }).click();
   await expect(quo.locator('.badge')).toHaveText('Enviada');
 
-  // 6. The school says yes.
+  // 7. The school says yes.
   await quo.goto(requestUrl);
   await expect(quo.getByText('Cotización enviada', { exact: true })).toBeVisible();
   await expect(quo.getByLabel('Propuesta vendida')).toHaveValue(/.+/);
@@ -92,6 +114,6 @@ test('full flow: login, quote, authorize, send and win', async ({ browser, page 
   await expect(quo.getByText('✓ Propuesta vendida')).toBeVisible();
 
   // The advisor sees it closed as won.
-  await adv.reload();
+  await adv.goto(requestUrl);
   await expect(adv.locator('.badge')).toHaveText('Vendida');
 });

@@ -8,7 +8,8 @@ import { fmtDate, requestLabel, STATUS_LABEL } from '../lib/types';
 import { useMe } from '../lib/useMe';
 import { DEFAULT_OFFICE_VIEW, OfficeFilter, visibleOffices } from '../OfficeFilter';
 
-type TaskKind = 'SUBMIT_REQUEST' | 'ASSIGN' | 'QUOTE' | 'FIX_QUOTE' | 'APPROVE' | 'SEND' | 'RECORD_OUTCOME';
+type TaskKind =
+  'SUBMIT_REQUEST' | 'ASSIGN' | 'QUOTE' | 'FIX_QUOTE' | 'APPROVE' | 'ACCEPT' | 'SEND' | 'RECORD_OUTCOME';
 type Stage = 1 | 2 | 3 | 4;
 
 interface Task {
@@ -72,6 +73,7 @@ const TASK_LABEL: Record<TaskKind, string> = {
   QUOTE: 'Cotizar',
   FIX_QUOTE: 'Corregir cotización devuelta',
   APPROVE: 'Revisar y autorizar cotización',
+  ACCEPT: 'Por aceptar',
   SEND: 'Enviar propuesta al colegio',
   RECORD_OUTCOME: 'Registrar respuesta del colegio',
 };
@@ -82,6 +84,7 @@ const TASK_HINT: Record<TaskKind, string> = {
   QUOTE: 'Arma los escenarios y manda la cotización a autorizar.',
   FIX_QUOTE: 'La cotización regresó con comentarios; corrígela y reenvíala.',
   APPROVE: 'Revisa la cotización y autorízala o devuélvela.',
+  ACCEPT: 'La cotización que solicitaste ya está aprobada; acéptala o pide revisión.',
   SEND: 'La propuesta está autorizada; envíala al colegio.',
   RECORD_OUTCOME: 'Registra si el colegio aceptó o rechazó la propuesta.',
 };
@@ -176,7 +179,13 @@ const greeting = () => {
   return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
 };
 
-const taskHref = (t: Task) => (t.quoteId ? `/cotizaciones/${t.quoteId}` : `/solicitudes/${t.requestId}`);
+// "Por aceptar" opens the client proposal: requesters who don't see costs can open that one.
+const taskHref = (t: Task) =>
+  t.kind === 'ACCEPT'
+    ? `/cotizaciones/${t.quoteId}/propuesta`
+    : t.quoteId
+      ? `/cotizaciones/${t.quoteId}`
+      : `/solicitudes/${t.requestId}`;
 
 function WorkCard({ r, tasks, compact }: { r: WorkRequest; tasks: Task[]; compact: boolean }) {
   const stage = STAGES[r.stage - 1]!;

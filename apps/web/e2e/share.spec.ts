@@ -33,6 +33,7 @@ test('quoter creates a school link; the school opens it without an account; revo
       scenarioId: scenario.id,
       number: 1,
       status: 'APPROVED',
+      requesterAcceptedAt: new Date(), // the requester already accepted it
       saleCurrency: 'EUR',
       targetMarginRate: 0.18,
       participants: 10,

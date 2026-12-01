@@ -302,6 +302,8 @@ export function autoApproval(rules: ApprovalRules, v: FullVersion): string | nul
 export const REJECTED_PREFIX = 'Rechazada: ';
 export const REVOKED_PREFIX = 'Aprobación revocada: ';
 export const WITHDRAWN_COMMENT = 'Retirada de autorización para editar';
+/** The requester turned an approved quote down: back to the approvers, signatures start over (Will, 2026-12-01). */
+export const REVISION_PREFIX = 'Revisión solicitada: ';
 
 type MaybePromise<T> = T | Promise<T>;
 
@@ -359,6 +361,34 @@ export async function assertScenarioOpen(
 function approvalsThisRound(v: FullVersion) {
   const hash = snapshotHash(v);
   return signersThisRound(v).filter((x) => x.calculationHash === hash);
+}
+
+/** The requester may not see costs (advisors): his accept / request-review answers carry only the state. */
+const requesterView = (d: QuoteDto) => ({
+  id: d.id,
+  status: d.status,
+  rowVersion: d.rowVersion,
+  requesterAcceptedAt: d.requesterAcceptedAt,
+  requesterAcceptedById: d.requesterAcceptedById,
+});
+
+/**
+ * Requester acceptance after a status change: undefined = unchanged, false = cleared, or who accepted.
+ * Reaching APPROVED counts as accepted when the requester signed it himself; back to review clears it.
+ */
+export function acceptanceAfter(
+  v: Pick<FullVersion, 'status' | 'requesterAcceptedAt' | 'reviews'>,
+  next: { status: string; decision?: string; reviewer?: null; accept?: true },
+  requesterId: string,
+  actorId: string,
+): { by: string } | false | undefined {
+  if (next.accept) return { by: actorId };
+  if (next.status === 'IN_REVIEW' || next.status === 'RETURNED')
+    return v.requesterAcceptedAt ? false : undefined;
+  if (next.status !== 'APPROVED' || v.status === 'APPROVED') return undefined;
+  const signers = signersThisRound(v).map((x) => x.reviewerId);
+  if (next.decision === 'APPROVED' && next.reviewer !== null) signers.push(actorId);
+  return signers.includes(requesterId) ? { by: requesterId } : undefined;
 }
 
 /** Live figures for the editor; frozen with a hash when the version goes to approval. */
@@ -438,6 +468,8 @@ export function snapshotHash(v: FullVersion) {
     updatedAt: _u,
     reviews: _rw,
     createdById: _cb,
+    requesterAcceptedAt: _ra,
+    requesterAcceptedById: _rb,
     warnings: _w,
     sheet: _sh,
     volumePrices: _vp,
@@ -561,6 +593,9 @@ export function toDto(v: FullVersion) {
     })),
     /** Who built this version: with the assignee, a preparer for the signature rule (signatures.ts). */
     createdById: v.createdById,
+    /** Set once whoever requested the quote accepted it; Enviar al colegio waits for it. */
+    requesterAcceptedAt: v.requesterAcceptedAt?.toISOString() ?? null,
+    requesterAcceptedById: v.requesterAcceptedById,
     createdAt: v.createdAt.toISOString(),
     updatedAt: v.updatedAt.toISOString(),
   };
@@ -641,9 +676,11 @@ export class QuotesController {
     tx: Tx | PrismaClient,
     id: string,
     user: AuthUser,
+    canSee: (u: AuthUser, r: RequestRef) => boolean = canViewQuotes,
   ): Promise<RequestRef & { id: string }> {
     const r = await tx.travelRequest.findUnique({ where: { id } });
-    if (!r || !canViewQuotes(user, r)) throw new NotFoundException('Solicitud no encontrada');
+    if (!r || !canSee(user, r) || r.status === 'DRAFT')
+      throw new NotFoundException('Solicitud no encontrada');
     return r;
   }
 
@@ -916,13 +953,20 @@ export class QuotesController {
     const r = v && (await this.prisma.travelRequest.findUnique({ where: { id: v.scenario.requestId } }));
     if (!v || !r || !canView(user, r) || r.status === 'DRAFT')
       throw new NotFoundException('Cotización no encontrada');
-    return clientProposal(
-      v,
-      r,
-      toBrand(await agencyOfOffice(this.prisma, r.officeId)),
-      await proposalContact(this.prisma, r),
-      await photoCredits(this.prisma, v),
-    );
+    return {
+      ...clientProposal(
+        v,
+        r,
+        toBrand(await agencyOfOffice(this.prisma, r.officeId)),
+        await proposalContact(this.prisma, r),
+        await photoCredits(this.prisma, v),
+      ),
+      // Only for whoever requested it, while it waits for his "Aceptar" (never on the school's link).
+      requesterStep:
+        r.requesterId === user.id && v.status === 'APPROVED' && r.status === 'QUOTING'
+          ? { accepted: !!v.requesterAcceptedAt, rowVersion: v.rowVersion }
+          : null,
+    };
   }
 
   /** Changes against the previous version of the same scenario (null when this is v1). */
@@ -1347,6 +1391,61 @@ export class QuotesController {
     });
   }
 
+  /** Whoever requested the quote accepts it once approved; then it can go to the school (Will, 2026-12-01). */
+  @Post('quotes/:id/accept')
+  async accept(
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ReviewQuote)) body: z.infer<typeof ReviewQuote>,
+  ) {
+    const dto = await this.review(
+      user,
+      req,
+      id,
+      body.rowVersion,
+      'quote.requester_accepted',
+      (v, r) => {
+        this.assertRequester(user, v, r);
+        if (v.requesterAcceptedAt) throw new ConflictException('Ya está aceptada');
+        return { status: 'APPROVED', accept: true };
+      },
+      canView,
+    );
+    return requesterView(dto);
+  }
+
+  /** Or sends it back to the approvers with a reason; signatures start over and he accepts again after. */
+  @Post('quotes/:id/request-review')
+  async requestReview(
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(RevokeApproval)) body: z.infer<typeof RevokeApproval>,
+  ) {
+    const dto = await this.review(
+      user,
+      req,
+      id,
+      body.rowVersion,
+      'quote.requester_review_requested',
+      (v, r) => {
+        this.assertRequester(user, v, r);
+        return { status: 'IN_REVIEW', decision: 'RETURNED', comment: `${REVISION_PREFIX}${body.comment}` };
+      },
+      canView,
+    );
+    void this.notifier.notify({ kind: 'REVIEW_REQUESTED', versionId: id }, user.id);
+    return requesterView(dto);
+  }
+
+  private assertRequester(user: AuthUser, v: { status: string }, r: RequestRef) {
+    if (r.requesterId !== user.id)
+      throw new ForbiddenException('Solo quien solicitó la cotización puede aceptarla o pedir revisión');
+    if (v.status !== 'APPROVED' || r.status !== 'QUOTING')
+      throw new ForbiddenException('Solo una cotización aprobada y aún no enviada');
+  }
+
   /** Branded email with a fresh 30-day school link; inside the send transaction, so a failed send records nothing. */
   private async emailProposal(
     tx: Tx,
@@ -1412,6 +1511,11 @@ export class QuotesController {
         throw new ConflictException({
           code: 'APPROVAL_STALE',
           message: 'La cotización cambió después de autorizarse; vuelve a enviarla a autorización',
+        });
+      if (!v.requesterAcceptedAt)
+        throw new ConflictException({
+          code: 'NOT_ACCEPTED',
+          message: 'Falta que quien solicitó la cotización la acepte',
         });
       const to = body.emailClient ? parseEmails(body.recipients) : null;
       if (body.emailClient) {
@@ -1597,18 +1701,30 @@ export class QuotesController {
       comment?: string;
       /** null = approved by an Administración rule, not by the acting user. */
       reviewer?: null;
+      /** The requester accepts the approved quote. */
+      accept?: true;
       after?: () => Promise<unknown>;
     }>,
+    canSee?: (u: AuthUser, r: RequestRef) => boolean,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const v = await tx.quoteVersion.findUnique({ where: { id }, include: full });
       if (!v) throw new NotFoundException('Cotización no encontrada');
-      const r = await this.request(tx, v.scenario.requestId, user);
+      const r = await this.request(tx, v.scenario.requestId, user, canSee);
       const next = await decide(v, r, tx);
       if (v.rowVersion !== rowVersion) throw conflict();
+      const accepted = acceptanceAfter(v, next, r.requesterId, user.id);
       const { count } = await tx.quoteVersion.updateMany({
         where: { id, rowVersion },
-        data: { status: next.status, rowVersion: { increment: 1 } },
+        data: {
+          status: next.status,
+          rowVersion: { increment: 1 },
+          ...(accepted === undefined
+            ? {}
+            : accepted
+              ? { requesterAcceptedAt: new Date(), requesterAcceptedById: accepted.by }
+              : { requesterAcceptedAt: null, requesterAcceptedById: null }),
+        },
       });
       if (!count) throw conflict();
       if (next.decision)

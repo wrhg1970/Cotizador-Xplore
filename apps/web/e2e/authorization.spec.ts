@@ -116,6 +116,13 @@ test('admin grants "Autorizar viaje"; legend shows until the trip is authorized'
   await expect(adv.getByRole('heading', { name: 'Italia Spring Break 2027' })).toBeVisible();
   await expect(adv.getByText('Viaje con autorización pendiente')).toHaveCount(0);
 
+  // The requester (Ana) accepts it; until then the quoter's send stays locked.
+  await quo.reload();
+  await expect(quo.getByText(/se habilita cuando Ana \(quien\s+solicitó\) acepte/)).toBeVisible();
+  await adv.goto(`/cotizaciones/${version.id}/propuesta`);
+  await adv.getByRole('button', { name: '✓ Aceptar' }).click();
+  await expect(adv.getByRole('status', { name: 'Aceptación' })).toContainText('Ya la aceptaste');
+
   // Quoter downloads the internal Excel and records the send.
   await quo.reload();
   const download = quo.waitForEvent('download');

@@ -297,6 +297,9 @@ export interface QuoteDto {
     sentBy: string;
   }[];
   createdById?: string;
+  /** Whoever requested the quote accepted it once approved; Enviar al colegio waits for it. */
+  requesterAcceptedAt: string | null;
+  requesterAcceptedById: string | null;
 }
 
 export const isAuthorized = (s: QuoteVersionStatus) => s === 'APPROVED' || s === 'SENT';

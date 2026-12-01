@@ -90,9 +90,17 @@ const BLOCK_TABS: { category: BlockTab; title: string }[] = [
 const CORRECTION_PREFIX = 'En corrección por el autorizador';
 const PREPARER_SIGNED = 'Firma de quien la preparó';
 const SUPER_ADMIN_SIGNED = 'Firma del súper admin';
+/** Same marker as the API: the requester sent the approved quote back to the approvers. */
+const REVISION_PREFIX = 'Revisión solicitada: ';
 
 const reviewVerb = (r: QuoteDto['reviews'][number]) =>
-  r.decision === 'APPROVED' ? 'Autorizó' : r.comment?.startsWith(CORRECTION_PREFIX) ? 'Corrigió' : 'Devolvió';
+  r.decision === 'APPROVED'
+    ? 'Autorizó'
+    : r.comment?.startsWith(CORRECTION_PREFIX)
+      ? 'Corrigió'
+      : r.comment?.startsWith(REVISION_PREFIX)
+        ? 'Pidió revisión'
+        : 'Devolvió';
 
 /** Same rule as the API's signatures.ts: two signatures once whoever prepared or corrected it signs. */
 function signatureCount(q: QuoteDto, assigneeId: string | undefined) {
@@ -321,8 +329,18 @@ export default function QuoteEditorPage() {
     h?.scrollIntoView({ behavior: 'smooth' });
   };
   const toSend = () => document.getElementById('autorizacion')?.scrollIntoView({ behavior: 'smooth' });
+  // Will (2026-12-01): whoever requested the quote accepts it before it goes to the school.
+  const accepted = q.status !== 'APPROVED' || !!q.requesterAcceptedAt;
+  const requester = req?.requester;
+  const isRequester = !!me && me.id === requester?.id;
   const canShare =
-    works && !!req && isAuthorized(q.status) && ['QUOTING', 'SENT', 'WON'].includes(req.status);
+    works && !!req && isAuthorized(q.status) && accepted && ['QUOTING', 'SENT', 'WON'].includes(req.status);
+  const requestReview = () => {
+    const comment = window
+      .prompt('Motivo para pedir revisión (obligatorio). Regresa a los autorizadores:')
+      ?.trim();
+    if (comment) void act('request-review', { comment });
+  };
   const approval = [...q.reviews].reverse().find((r) => r.decision === 'APPROVED');
   const returnWithComment = () => {
     const comment = window.prompt('Motivo de la devolución (obligatorio):')?.trim();
@@ -335,10 +353,16 @@ export default function QuoteEditorPage() {
       <strong>Autorización</strong>
       <span className={`pill${q.status === 'RETURNED' ? ' warn' : q.status === 'APPROVED' ? ' ok' : ''}`}>
         {QUOTE_STATUS_LABEL[q.status]}
-        {['IN_REVIEW', 'APPROVED'].includes(q.status) && ` · Firmas ${sig.given}/${sig.needed}`}
+        {q.status === 'APPROVED' && q.requesterAcceptedAt
+          ? ' · Aceptada'
+          : ['IN_REVIEW', 'APPROVED'].includes(q.status) && ` · Firmas ${sig.given}/${sig.needed}`}
       </span>
       <span className="last">
-        {lastReview ? (
+        {q.status === 'APPROVED' && q.requesterAcceptedAt ? (
+          <>
+            Aceptó · {requester?.name ?? 'quien la solicitó'} · {fmtDateTime(q.requesterAcceptedAt)}
+          </>
+        ) : lastReview ? (
           <>
             {reviewVerb(lastReview)} · {lastReview.reviewer} · {fmtDateTime(lastReview.at)}
             {lastReview.comment && <> — «{lastReview.comment}»</>}
@@ -346,6 +370,17 @@ export default function QuoteEditorPage() {
         ) : (
           'Sin movimientos de autorización'
         )}
+        {!accepted &&
+          (isRequester ? (
+            <>
+              {' · '}
+              <b className="warn-text">Falta tu aceptación</b>
+            </>
+          ) : (
+            <>
+              {' · '}Esperando aceptación de <b>{requester?.name ?? 'quien la solicitó'}</b> (solicitante)
+            </>
+          ))}
         {q.reviews.length > 0 && (
           <>
             {' · '}
@@ -385,9 +420,24 @@ export default function QuoteEditorPage() {
             Retirar de autorización y editar
           </button>
         )}
+        {isRequester && !accepted && req?.status === 'QUOTING' && (
+          <>
+            <button type="button" onClick={() => void act('accept')}>
+              ✓ Aceptar
+            </button>
+            <button type="button" className="secondary" onClick={requestReview}>
+              Solicitar revisión
+            </button>
+          </>
+        )}
         {works && q.status === 'APPROVED' && (
-          <button type="button" onClick={toSend}>
-            Enviar al colegio →
+          <button
+            type="button"
+            onClick={toSend}
+            disabled={!accepted}
+            title={accepted ? undefined : 'Falta la aceptación de quien solicitó la cotización'}
+          >
+            {accepted ? 'Enviar al colegio →' : '🔒 Enviar al colegio'}
           </button>
         )}
         {q.status === 'SENT' && (
@@ -406,10 +456,12 @@ export default function QuoteEditorPage() {
     try {
       const saved = action === 'submit' && editable ? await save() : q;
       if (!saved) return;
-      const next = await api<QuoteDto>(`/quotes/${q.id}/${action}`, {
+      let next = await api<QuoteDto>(`/quotes/${q.id}/${action}`, {
         method: 'POST',
         body: { ...body, rowVersion: saved.rowVersion },
       });
+      // The requester's steps answer only the new state (he may not see costs): read the quote again.
+      if (action === 'accept' || action === 'request-review') next = await api<QuoteDto>(`/quotes/${q.id}`);
       // Fully approved (last signature): the request's ficha shows it on top (Will, 2026-11-10).
       if (action === 'approve' && next.status === 'APPROVED')
         return router.push(`/solicitudes/${q.requestId}`);
@@ -1402,7 +1454,15 @@ export default function QuoteEditorPage() {
             </>
           )}
 
+          {!accepted && (
+            <p className="legend" role="status">
+              🔒 <b>Enviar al colegio</b> se habilita cuando {requester?.name ?? 'quien la solicitó'} (quien
+              solicitó) acepte la cotización.
+            </p>
+          )}
+
           {q.status === 'APPROVED' &&
+            accepted &&
             (works ? (
               <form
                 key={manualSend ? 'manual' : 'email'}

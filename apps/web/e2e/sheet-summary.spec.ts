@@ -106,6 +106,7 @@ test('an approved version still switches concept tabs and folds blocks, with fie
       scenarioId: scenario.id,
       number: 1,
       status: 'APPROVED',
+      requesterAcceptedAt: new Date(), // the requester already accepted it
       saleCurrency: 'MXN',
       participants: 12,
       chaperones: 0,
