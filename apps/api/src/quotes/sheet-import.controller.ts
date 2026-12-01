@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { ImportSheet } from '@ee/contracts';
+import { ImportSheet, ReadLink } from '@ee/contracts';
 import type { PrismaClient } from '@ee/db';
 import { audit } from '../audit.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -34,6 +34,7 @@ import {
   type SheetReader,
   sheetToText,
 } from './sheet-import.js';
+import { fetchPublicPage, htmlToText, normalizePage } from './link-read.js';
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 
@@ -83,6 +84,63 @@ export class SheetImportController {
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(ImportSheet)) body: ImportSheet,
   ) {
+    const v = await this.editable(user, id);
+    const proposal = normalizeProposal(await readSheet(this.reader!, body, 'quote', this.logger));
+    await audit(this.prisma, {
+      actorUserId: user.id,
+      action: 'quote.import_previewed',
+      entityType: 'QuoteVersion',
+      entityId: v.id,
+      correlationId: req.correlationId,
+      // Counts only: the sheet itself may hold personal data and is never stored.
+      diff: { source: sourceOf(body), lines: proposal.lines.length, warnings: proposal.warnings.length },
+    });
+    return proposal;
+  }
+
+  /** "✨ Leer liga" (Will, 2026-12-01): a public web page → proposed Incluye, No incluye, párrafo, itinerario. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post(':id/read-link')
+  async readLink(
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ReadLink)) body: ReadLink,
+  ) {
+    const v = await this.editable(user, id);
+    let page: string;
+    try {
+      page = htmlToText(await fetchPublicPage(body.url));
+    } catch (e) {
+      if (e instanceof SheetImportError)
+        throw new BadRequestException({ code: 'LINK_READ', message: e.message });
+      throw e;
+    }
+    if (!page) throw new BadRequestException({ code: 'LINK_READ', message: 'La página no tiene texto' });
+    const raw = await this.reader!.read(page, 'page').catch((err: unknown) => {
+      // Provider errors may echo the prompt; log only the type.
+      this.logger.warn(`Vertex AI falló: ${err instanceof Error ? err.name : 'error'}`);
+      throw new BadGatewayException('No se pudo consultar la IA; intenta de nuevo en un momento');
+    });
+    const info = normalizePage(raw);
+    await audit(this.prisma, {
+      actorUserId: user.id,
+      action: 'quote.link_read',
+      entityType: 'QuoteVersion',
+      entityId: v.id,
+      correlationId: req.correlationId,
+      // The host and counts only, never the page text.
+      diff: {
+        host: new URL(body.url).hostname,
+        includes: info.includes.length,
+        itinerary: info.itinerary.length,
+      },
+    });
+    return info;
+  }
+
+  /** Draft or returned version the user may work on, with the AI configured. */
+  private async editable(user: AuthUser, id: string) {
     const v = await this.prisma.quoteVersion.findUnique({
       where: { id },
       select: { id: true, status: true, scenario: { select: { request: true } } },
@@ -94,20 +152,9 @@ export class SheetImportController {
         'Solo el cotizador asignado o el coordinador, con la solicitud en cotización',
       );
     if (v.status !== 'DRAFT' && v.status !== 'RETURNED')
-      throw new ForbiddenException('Solo se importa en versiones en borrador o devueltas');
+      throw new ForbiddenException('Solo se edita en versiones en borrador o devueltas');
     if (!this.reader) throw new ServiceUnavailableException('El importador con IA no está configurado');
-
-    const proposal = normalizeProposal(await readSheet(this.reader, body, 'quote', this.logger));
-    await audit(this.prisma, {
-      actorUserId: user.id,
-      action: 'quote.import_previewed',
-      entityType: 'QuoteVersion',
-      entityId: v.id,
-      correlationId: req.correlationId,
-      // Counts only: the sheet itself may hold personal data and is never stored.
-      diff: { source: sourceOf(body), lines: proposal.lines.length, warnings: proposal.warnings.length },
-    });
-    return proposal;
+    return v;
   }
 }
 

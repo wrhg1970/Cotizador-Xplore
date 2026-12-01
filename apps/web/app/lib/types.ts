@@ -257,6 +257,11 @@ export interface QuoteDto {
   photoIds: string[];
   /** WeTravel trip linked to the proposal; the school sees "Ver itinerario completo". */
   wetravelTrip: WeTravelTripDto | null;
+  /** Free paragraph under each list on the proposal. */
+  includesNote: string | null;
+  exclusionsNote: string | null;
+  /** YouTube or web links shown as cards on the proposal (title may be empty). */
+  links: { title: string; url: string }[];
   showVolumePrices: boolean;
   /** Plane ticket ("Avión"), in its own currency; finalPrice is per student and skips the % comisión. */
   flight: FlightDto | null;

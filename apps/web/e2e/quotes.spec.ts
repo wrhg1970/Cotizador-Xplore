@@ -128,6 +128,11 @@ test('quoter builds Finance sheet "Opción 1" and duplicates it', async ({ brows
   );
   await page.getByLabel('Otro concepto: No incluye').fill('Vuelo internacional');
   await page.getByLabel('Otro concepto: No incluye').press('Enter');
+  await page.getByLabel('Párrafo de Incluye').fill('Clases por la mañana y visitas por la tarde.');
+  // Ligas: a YouTube video shows as a card on the proposal.
+  await page.getByRole('button', { name: 'Ligas', exact: true }).click();
+  await page.getByLabel('Dirección de la liga 1').fill('https://youtu.be/abc123');
+  await page.getByLabel('Título de la liga 1').fill('Así es Roma');
   await page.getByRole('button', { name: 'Guardar y calcular' }).click();
   await sheetTab.click();
   const schedule = page.getByRole('table', { name: 'Plan de pagos por estudiante' });
@@ -155,6 +160,11 @@ test('quoter builds Finance sheet "Opción 1" and duplicates it', async ({ brows
   await expect(page.getByRole('table', { name: 'Precio por tamaño del grupo' })).toContainText('35 o más');
   await expect(page.getByText('Día 1: Llegada a Roma')).toBeVisible();
   await expect(page.getByText('Vuelo internacional')).toBeVisible();
+  await expect(page.getByText('Clases por la mañana y visitas por la tarde.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Así es Roma/ })).toHaveAttribute(
+    'href',
+    'https://youtu.be/abc123',
+  );
   await page.goBack();
 
   page.once('dialog', (d) => d.accept('Italia base'));

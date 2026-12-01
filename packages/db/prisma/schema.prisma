@@ -360,6 +360,11 @@ model QuoteVersion {
   exclusions           String[]            @default([])
   /// "Incluye" lines picked from the catalog, shown after the ones derived from priced concepts.
   extraIncludes        String[]            @default([]) @map("extra_includes")
+  /// Free paragraph under "Incluye" / "No incluye" on the proposal (Will, 2026-12-01).
+  includesNote         String?             @map("includes_note")
+  exclusionsNote       String?             @map("exclusions_note")
+  /// YouTube or web links shown as cards on the proposal (contracts ProposalLink[]).
+  links                Json?
   /// Destination photo on the proposal: an image attachment of the same request.
   coverAttachmentId    String?             @map("cover_attachment_id") @db.Uuid
   coverAttachment      RequestAttachment?  @relation("cover", fields: [coverAttachmentId], references: [id], onDelete: Restrict)

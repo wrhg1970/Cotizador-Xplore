@@ -484,6 +484,21 @@ export const WeTravelTripLink = z.strictObject({
 });
 export type WeTravelTripLink = z.infer<typeof WeTravelTripLink>;
 
+/** YouTube video or web page shown as a card on the proposal (Will, 2026-12-01); https only. */
+export const ProposalLink = z.strictObject({
+  /** Empty: the proposal shows the site's name. */
+  title: z.string().trim().max(200),
+  url: z
+    .url()
+    .max(500)
+    .refine((u) => new URL(u).protocol === 'https:', 'La liga debe empezar con https://'),
+});
+export type ProposalLink = z.infer<typeof ProposalLink>;
+
+/** "Leer liga": the page the AI reads to propose Incluye, No incluye, párrafo and itinerario. */
+export const ReadLink = z.strictObject({ url: ProposalLink.shape.url });
+export type ReadLink = z.infer<typeof ReadLink>;
+
 /** Proposal content shared by versions and templates. */
 const proposalContent = {
   studentsPerFreePlace: z.number().int().min(1).max(100).nullable().optional(),
@@ -524,6 +539,9 @@ export const UpdateQuote = z
     flight: FlightInput.nullable().optional(),
     /** null unlinks the WeTravel trip. */
     wetravelTrip: WeTravelTripLink.nullable().optional(),
+    links: z.array(ProposalLink).max(6, 'Máximo 6 ligas').optional(),
+    includesNote: OptionalText(2000).nullable(),
+    exclusionsNote: OptionalText(2000).nullable(),
     ...proposalContent,
     /** Up to 5 destination photos (image attachments of the request), in order; the first becomes the cover. */
     photoIds: z
@@ -903,6 +921,7 @@ const FIELD_GROUPS: Record<string, string> = {
   paymentPlan: 'Plan de pagos',
   flight: 'Avión',
   wetravelTrip: 'Viaje de WeTravel',
+  links: 'Liga',
 };
 const FIELD_NAMES: Record<string, string> = {
   description: 'nombre',
