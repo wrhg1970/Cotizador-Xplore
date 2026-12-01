@@ -78,6 +78,8 @@ export interface DashboardRequest {
   participants: number;
   chaperones: number;
   scenarios: number;
+  /** Authorized version whose client proposal can be opened from Inicio (approved, sent or sold). */
+  proposalQuoteId: string | null;
   /** Client price per student of the version that best represents the request, never costs. */
   price: { amount: string; currency: string } | null;
   role: 'REQUESTER' | 'ASSIGNEE' | 'COMMERCIAL' | 'SUPPORT';
@@ -489,6 +491,10 @@ export class DashboardController {
         participants: r.participants,
         chaperones: r.chaperones,
         scenarios: r.scenarios.length,
+        proposalQuoteId:
+          shown && (shown.status === 'APPROVED' || shown.status === 'SENT' || shown.id === r.wonVersionId)
+            ? shown.id
+            : null,
         price: shown ? priceOf(shown) : null,
         role:
           r.requesterId === user.id

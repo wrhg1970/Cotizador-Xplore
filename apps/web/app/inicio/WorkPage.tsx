@@ -38,6 +38,7 @@ interface WorkRequest {
   participants: number;
   chaperones: number;
   scenarios: number;
+  proposalQuoteId: string | null;
   price: { amount: string; currency: string } | null;
   role: 'REQUESTER' | 'ASSIGNEE' | 'COMMERCIAL' | 'SUPPORT';
 }
@@ -230,6 +231,16 @@ function WorkCard({ r, tasks, compact }: { r: WorkRequest; tasks: Task[]; compac
       <div className="foot">
         <span className="muted">{r.scenarios === 1 ? '1 escenario' : `${r.scenarios} escenarios`}</span>
         <span className="row">
+          {r.proposalQuoteId && (
+            <a
+              className="button secondary"
+              href={`/cotizaciones/${r.proposalQuoteId}/propuesta`}
+              target="_blank"
+              rel="noopener"
+            >
+              Ver propuesta ↗
+            </a>
+          )}
           {tasks.map((t) => (
             <Link key={`${t.kind}-${t.quoteId ?? ''}`} className="button" href={taskHref(t)}>
               {TASK_LABEL[t.kind]}
