@@ -6,6 +6,7 @@ import {
   isPublicIp,
   normalizePage,
   pageImages,
+  statusMessage,
 } from '../src/quotes/link-read.js';
 import type { SheetReader } from '../src/quotes/sheet-import.js';
 import { FakeOidc, loginAs, makeApp, makeOffice, makeUser, prisma } from './helpers.js';
@@ -206,6 +207,12 @@ describe('Leer liga', () => {
     }
     await pick('http://example.com/a.jpg').expect(400);
     await pick('https://127.0.0.1/a.jpg', c.adminB).expect(404);
+  });
+
+  it('statusMessage explica en español cuando un sitio bloquea robots', () => {
+    for (const s of [202, 403, 429, 503]) expect(statusMessage(s)).toMatch(/protección contra robots/);
+    expect(statusMessage(404)).toMatch(/no existe/);
+    expect(statusMessage(500)).toMatch(/respondió 500/);
   });
 
   it('isPublicIp', () => {
