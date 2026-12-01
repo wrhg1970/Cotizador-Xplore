@@ -14,6 +14,7 @@ const SUBTABS = [
   ['fotos', 'Fotos'],
   ['itinerario', 'Itinerario'],
   ['incluye', 'Incluye / No incluye'],
+  ['ligas', 'Ligas'],
   ['supuestos', 'Supuestos'],
 ] as const;
 
@@ -103,6 +104,7 @@ export function ProposalContent({
         </section>
       )}
       {sub === 'incluye' && <IncludesPicker draft={draft} set={set} />}
+      {sub === 'ligas' && <LinksEditor draft={draft} set={set} />}
       {sub === 'supuestos' && (
         <section aria-labelledby="supuestos">
           <h2 id="supuestos">Supuestos</h2>
@@ -288,16 +290,231 @@ function IncludesPicker({ draft, set }: { draft: QuoteDto; set: (patch: Partial<
         picked={draft.extraIncludes}
         onChange={(extraIncludes) => set({ extraIncludes })}
       />
+      <NoteField
+        label="Incluye"
+        value={draft.includesNote}
+        onChange={(includesNote) => set({ includesNote })}
+      />
       <PhraseGroup
         title="No incluye"
         options={catalog.filter((i) => i.excluded).map((i) => i.label)}
         picked={draft.exclusions}
         onChange={(exclusions) => set({ exclusions })}
       />
+      <NoteField
+        label="No incluye"
+        value={draft.exclusionsNote}
+        onChange={(exclusionsNote) => set({ exclusionsNote })}
+      />
       <p className="muted">
         Un clic agrega, otro clic quita. El catálogo se edita en Configuración → Incluye / No incluye.
       </p>
     </>
+  );
+}
+
+/** Optional free paragraph shown under its list on the proposal (Will, 2026-12-01). */
+function NoteField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <textarea
+      className="pick-note"
+      aria-label={`Párrafo de ${label}`}
+      placeholder="Párrafo (opcional)"
+      maxLength={2000}
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+type ProposalLinkDto = QuoteDto['links'][number];
+type PageInfo = {
+  title: string | null;
+  includes: string[];
+  exclusions: string[];
+  paragraph: string | null;
+  itinerary: ItineraryDayDto[];
+  warnings: string[];
+};
+const MAX_LINKS = 6;
+export const isYouTube = (u: string) => {
+  try {
+    const h = new URL(u).hostname.replace(/^(www|m)\./, '');
+    return h === 'youtube.com' || h === 'youtu.be';
+  } catch {
+    return false;
+  }
+};
+
+/** YouTube videos or web pages for the proposal; "Leer liga" proposes content from the page with AI. */
+function LinksEditor({ draft, set }: { draft: QuoteDto; set: (patch: Partial<QuoteDto>) => void }) {
+  const links = draft.links;
+  const [reading, setReading] = useState<number | null>(null);
+  const [found, setFound] = useState<{ at: number; info: PageInfo; pick: Set<string> } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const setLink = (i: number, patch: Partial<ProposalLinkDto>) =>
+    set({ links: links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  const rows = links.length < MAX_LINKS ? [...links, { title: '', url: '' }] : links;
+
+  async function read(i: number) {
+    setReading(i);
+    setError(null);
+    setFound(null);
+    try {
+      const info = await api<PageInfo>(`/quotes/${draft.id}/read-link`, {
+        method: 'POST',
+        body: { url: links[i]!.url.trim() },
+      });
+      const pick = new Set((['includes', 'exclusions'] as const).filter((k) => info[k].length));
+      setFound({ at: i, info, pick });
+      if (info.title && !links[i]!.title.trim()) setLink(i, { title: info.title });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setReading(null);
+    }
+  }
+  function apply() {
+    if (!found) return;
+    const { info, pick } = found;
+    const add = (cur: string[], more: string[]) => [...cur, ...more.filter((m) => !cur.includes(m))];
+    set({
+      ...(pick.has('includes') ? { extraIncludes: add(draft.extraIncludes, info.includes) } : {}),
+      ...(pick.has('exclusions') ? { exclusions: add(draft.exclusions, info.exclusions) } : {}),
+      ...(pick.has('paragraph') && info.paragraph ? { includesNote: info.paragraph } : {}),
+      ...(pick.has('itinerary') && info.itinerary.length ? { itinerary: info.itinerary } : {}),
+    });
+    setFound(null);
+  }
+  const host = found && new URL(links[found.at]?.url ?? 'https://x').hostname.replace(/^www\./, '');
+  const options = found
+    ? (
+        [
+          ['includes', 'Incluye', found.info.includes.join(' · ')],
+          ['exclusions', 'No incluye', found.info.exclusions.join(' · ')],
+          ['paragraph', 'Párrafo de Incluye', found.info.paragraph ? `“${found.info.paragraph}”` : ''],
+          [
+            'itinerary',
+            'Itinerario (reemplaza el actual)',
+            found.info.itinerary.length
+              ? `${found.info.itinerary.length} días (Día ${found.info.itinerary[0]!.day} ${found.info.itinerary[0]!.title}…)`
+              : '',
+          ],
+        ] as const
+      ).filter(([, , v]) => v)
+    : [];
+
+  return (
+    <section aria-labelledby="ligas">
+      <h2 id="ligas">Ligas</h2>
+      {rows.map((l, i) => {
+        const isNew = i === links.length;
+        const ok = /^https:\/\/\S+\.\S+/.test(l.url.trim());
+        return (
+          <div className="row link-row" key={i}>
+            <span aria-hidden>{l.url ? (isYouTube(l.url) ? '▶️' : '🌐') : ''}</span>
+            <input
+              aria-label={`Título de la liga ${i + 1}`}
+              placeholder="Título (opcional)"
+              maxLength={200}
+              value={l.title}
+              onChange={(e) =>
+                isNew
+                  ? set({ links: [...links, { title: e.target.value, url: '' }] })
+                  : setLink(i, { title: e.target.value })
+              }
+            />
+            <input
+              type="url"
+              aria-label={`Dirección de la liga ${i + 1}`}
+              placeholder="Pega una liga de YouTube o de un sitio…"
+              maxLength={500}
+              value={l.url}
+              onChange={(e) =>
+                isNew
+                  ? set({ links: [...links, { title: l.title, url: e.target.value }] })
+                  : setLink(i, { url: e.target.value })
+              }
+            />
+            {isNew ? (
+              <span style={{ gridColumn: 'span 2' }} />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!ok || isYouTube(l.url) || reading !== null}
+                  title={isYouTube(l.url) ? 'Un video de YouTube no tiene texto que leer' : undefined}
+                  onClick={() => void read(i)}
+                >
+                  {reading === i ? 'Leyendo…' : '✨ Leer liga'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-label={`Quitar liga ${i + 1}`}
+                  onClick={() => set({ links: links.filter((_, j) => j !== i) })}
+                >
+                  ✕
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })}
+      {found && (
+        <div className="link-found">
+          <strong>
+            {options.length
+              ? `Encontré esto en ${host}: marca lo que quieres agregar`
+              : `No encontré nada útil en ${host}`}
+          </strong>
+          {options.map(([k, label, v]) => (
+            <label key={k} className="inline">
+              <input
+                type="checkbox"
+                checked={found.pick.has(k)}
+                onChange={(e) => {
+                  const pick = new Set(found.pick);
+                  if (e.target.checked) pick.add(k);
+                  else pick.delete(k);
+                  setFound({ ...found, pick });
+                }}
+              />{' '}
+              <b>{label}:</b> {v}
+            </label>
+          ))}
+          {found.info.warnings.map((w) => (
+            <p key={w} className="muted">
+              {w}
+            </p>
+          ))}
+          <span className="row">
+            {options.length > 0 && (
+              <button type="button" disabled={!found.pick.size} onClick={apply}>
+                Agregar lo marcado
+              </button>
+            )}
+            <button type="button" className="secondary" onClick={() => setFound(null)}>
+              Descartar
+            </button>
+          </span>
+        </div>
+      )}
+      {error && <p className="muted">{error}</p>}
+      <p className="muted">
+        Hasta {MAX_LINKS} ligas, solo https. El colegio las ve como tarjetas que abren la liga. “Leer liga”
+        usa la IA con el texto de la página; nada se agrega sin tu clic y todo queda editable.
+      </p>
+    </section>
   );
 }
 

@@ -505,6 +505,9 @@ export default function QuoteEditorPage() {
           extraIncludes: draft.extraIncludes.map((x) => x.trim()).filter(Boolean),
           photoIds: photosOf(draft),
           wetravelTrip: draft.wetravelTrip,
+          includesNote: draft.includesNote?.trim() || null,
+          exclusionsNote: draft.exclusionsNote?.trim() || null,
+          links: draft.links.filter((l) => l.url.trim()),
           flight: draft.flight && {
             ...draft.flight,
             netCost: draft.flight.netCost || '0',

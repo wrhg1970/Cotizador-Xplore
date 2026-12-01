@@ -4162,3 +4162,76 @@ article.proposal .pv-wt {
   color: var(--text);
   padding: 6px 12px;
 }
+
+/* Proposal links and paragraphs (Will, 2026-12-01): cards that open the link, a note under each list. */
+.link-row {
+  display: grid;
+  grid-template-columns: 22px 1fr 1.6fr auto auto;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+.link-row input {
+  font-size: 0.8rem;
+}
+.link-found {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px dashed #9cc0dd;
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 8px 10px;
+  margin: 8px 0;
+  font-size: 0.8rem;
+}
+.link-found > strong {
+  color: var(--ink);
+}
+.pick-note {
+  width: 100%;
+  min-height: 3.5em;
+  font-size: 0.8rem;
+  margin-bottom: 8px;
+}
+article.proposal .pv-note {
+  margin: 8px 0 0;
+}
+article.proposal .pv-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+article.proposal .pv-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #d6e0ea;
+  border-radius: 12px;
+  padding: 8px;
+  text-decoration: none;
+  color: inherit;
+  break-inside: avoid;
+}
+article.proposal .pv-link b {
+  display: block;
+  color: var(--pv-navy);
+  font-size: 0.9rem;
+}
+article.proposal .pv-link small {
+  color: #6b7280;
+  font-size: 0.75rem;
+}
+article.proposal .pv-link-th {
+  flex: none;
+  width: 72px;
+  height: 44px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ffa723, #ec6206);
+}
+article.proposal .pv-link-th.video {
+  background: linear-gradient(135deg, #335c7d, #0b2640);
+}

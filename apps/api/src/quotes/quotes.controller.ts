@@ -24,6 +24,7 @@ import {
   CreateScenario,
   FlightInput,
   WeTravelTripLink,
+  ProposalLink,
   ItineraryDay,
   PaymentPlanInput,
   QuoteLineInput,
@@ -243,6 +244,9 @@ export function clientProposal(
     /** "Ver itinerario completo en WeTravel": the linked trip's public page. */
     itineraryUrl: dto.wetravelTrip?.url ?? null,
     exclusions: dto.exclusions,
+    includesNote: dto.includesNote,
+    exclusionsNote: dto.exclusionsNote,
+    links: dto.links,
     hasCover: !!v.coverAttachmentId,
     /** Photos served by index (0 = cover); credits only for stock photos. */
     photos: photoList(v).length,
@@ -453,8 +457,11 @@ export function snapshotHash(v: FullVersion) {
     'coverAttachmentId',
     'flight',
     'wetravelTrip',
+    'includesNote',
+    'exclusionsNote',
   ] as const;
   for (const k of added) if (rest[k] === null) delete rest[k];
+  if (!rest.links.length) delete (rest as { links?: unknown }).links;
   if (!rest.photoIds.length) delete (rest as { photoIds?: string[] }).photoIds;
   if (!rest.showVolumePrices) delete (rest as { showVolumePrices?: boolean }).showVolumePrices;
   const { exclusions, extraIncludes, ...kept } = rest;
@@ -502,6 +509,9 @@ export function toDto(v: FullVersion) {
     coverAttachmentId: v.coverAttachmentId,
     photoIds: v.photoIds,
     wetravelTrip: v.wetravelTrip ? WeTravelTripLink.parse(v.wetravelTrip) : null,
+    includesNote: v.includesNote,
+    exclusionsNote: v.exclusionsNote,
+    links: v.links ? ProposalLink.array().parse(v.links) : [],
     showVolumePrices: v.showVolumePrices,
     flight,
     paymentSchedule: pay.payments,
@@ -581,6 +591,9 @@ async function copyVersion(tx: Tx, src: FullVersion, scenarioId: string, number:
       showVolumePrices: src.showVolumePrices,
       flight: src.flight ?? Prisma.DbNull,
       wetravelTrip: src.wetravelTrip ?? Prisma.DbNull,
+      includesNote: src.includesNote,
+      exclusionsNote: src.exclusionsNote,
+      links: src.links ?? Prisma.DbNull,
       createdById: userId,
       lines: {
         create: syncChaperoneLines(
@@ -1029,6 +1042,7 @@ export class QuotesController {
         itinerary,
         flight,
         wetravelTrip,
+        links,
         ...rest
       } = fields;
       const { count } = await tx.quoteVersion.updateMany({
@@ -1044,6 +1058,7 @@ export class QuotesController {
           ...(itinerary !== undefined ? { itinerary: json(itinerary) } : {}),
           ...(flight !== undefined ? { flight: json(flight) } : {}),
           ...(wetravelTrip !== undefined ? { wetravelTrip: json(wetravelTrip) } : {}),
+          ...(links !== undefined ? { links: links.length ? json(links) : Prisma.DbNull } : {}),
           rowVersion: { increment: 1 },
           // Editing (e.g. after being returned) moves the version to the current gratuities rule.
           freeCourseByRatio: true,

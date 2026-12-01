@@ -47,6 +47,11 @@ export interface Proposal {
   /** Public page of the linked WeTravel trip. */
   itineraryUrl?: string | null;
   exclusions: string[];
+  /** Free paragraph under each list (older proposals: absent). */
+  includesNote?: string | null;
+  exclusionsNote?: string | null;
+  /** YouTube or web links, shown as cards that open them. */
+  links?: { title: string; url: string }[];
   hasCover: boolean;
   /** How many photos (0 = cover), served by position; credits of the stock ones. */
   photos?: number;
@@ -222,11 +227,11 @@ export function ProposalView({
         </div>
       </dl>
 
-      {(p.includes.length > 0 || p.exclusions.length > 0) && (
+      {(p.includes.length > 0 || p.exclusions.length > 0 || p.includesNote || p.exclusionsNote) && (
         <section>
           <h2>Qué incluye tu viaje</h2>
           <div className="pv-cols">
-            {p.includes.length > 0 && (
+            {(p.includes.length > 0 || p.includesNote) && (
               <div className="pv-box pv-yes">
                 <h3>Incluye</h3>
                 <ul>
@@ -234,9 +239,10 @@ export function ProposalView({
                     <li key={i}>{d}</li>
                   ))}
                 </ul>
+                {p.includesNote && <p className="pv-note">{p.includesNote}</p>}
               </div>
             )}
-            {p.exclusions.length > 0 && (
+            {(p.exclusions.length > 0 || p.exclusionsNote) && (
               <div className="pv-box pv-no">
                 <h3>No incluye</h3>
                 <ul>
@@ -244,8 +250,32 @@ export function ProposalView({
                     <li key={i}>{d}</li>
                   ))}
                 </ul>
+                {p.exclusionsNote && <p className="pv-note">{p.exclusionsNote}</p>}
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {p.links && p.links.length > 0 && (
+        <section>
+          <h2>Conoce tu destino</h2>
+          <div className="pv-links">
+            {p.links.map((l, i) => {
+              const host = new URL(l.url).hostname.replace(/^www\./, '');
+              const video = /^(m\.)?(youtube\.com|youtu\.be)$/.test(host);
+              return (
+                <a key={i} className="pv-link" href={l.url} target="_blank" rel="noreferrer noopener">
+                  <span className={video ? 'pv-link-th video' : 'pv-link-th'} aria-hidden>
+                    {video ? '▶' : '🌐'}
+                  </span>
+                  <span>
+                    <b>{l.title || host} ↗</b>
+                    <small>{video ? 'Video en YouTube' : host}</small>
+                  </span>
+                </a>
+              );
+            })}
           </div>
         </section>
       )}

@@ -58,6 +58,9 @@ const FIELD: Record<string, string> = {
   coverAttachmentId: 'portada',
   photoIds: 'fotos',
   wetravelTrip: 'viaje de WeTravel',
+  includesNote: 'párrafo de incluye',
+  exclusionsNote: 'párrafo de no incluye',
+  links: 'ligas',
 };
 const kindOf = (action: string): Kind =>
   PRICE.includes(action) ? 'price' : TRANSITION[action] || action === 'request.created' ? 'state' : 'notes';
