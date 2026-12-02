@@ -125,7 +125,7 @@ export function ProposalView({
         <div className="hero-text">
           <div className="hero-top">
             <span className="brand">
-              <Logo height={52} src={p.brand.logoUrl} alt={p.brand.name} />
+              <Logo height={32} src={p.brand.logoUrl} alt={p.brand.name} />
             </span>
             <span className="hero-ref">
               Folio {r.folio}
@@ -320,87 +320,92 @@ export function ProposalView({
         </section>
       )}
 
-      {p.paymentSchedule && (
+      <div className="pv-tables">
+        {p.paymentSchedule && (
+          <section>
+            <h2>Plan de pagos por estudiante</h2>
+            <table aria-label="Plan de pagos por estudiante">
+              <thead>
+                <tr>
+                  <th>Pago</th>
+                  <th>Fecha límite</th>
+                  <th className="num">Monto ({p.saleCurrency})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.paymentSchedule.map((x) => (
+                  <tr key={x.number}>
+                    <td>{paymentLabel(x, payments)}</td>
+                    <td>{fmtDate(x.dueDate)}</td>
+                    <td className="num">{thousands(x.amount)}</td>
+                  </tr>
+                ))}
+                {p.pricePerParticipant && (
+                  <tr className="pv-total">
+                    <td colSpan={2}>Total por estudiante</td>
+                    <td className="num">{thousands(p.pricePerParticipant)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {p.volumePrices && (
+          <section>
+            <h2>Precio por estudiante según el tamaño del grupo</h2>
+            <table aria-label="Precio por tamaño del grupo">
+              <thead>
+                <tr>
+                  <th>Estudiantes inscritos</th>
+                  <th className="num">Precio por estudiante ({p.saleCurrency})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.volumePrices.map((v, i, all) => (
+                  <tr key={v.participants}>
+                    <td>
+                      {i === all.length - 1
+                        ? `${v.participants} o más`
+                        : `${v.participants} a ${all[i + 1]!.participants - 1}`}
+                    </td>
+                    <td className="num">{thousands(v.pricePerParticipant)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+      </div>
+
+      <div className="pv-end">
         <section>
-          <h2>Plan de pagos por estudiante</h2>
-          <table aria-label="Plan de pagos por estudiante">
-            <thead>
-              <tr>
-                <th>Pago</th>
-                <th>Fecha límite</th>
-                <th className="num">Monto ({p.saleCurrency})</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.paymentSchedule.map((x) => (
-                <tr key={x.number}>
-                  <td>{paymentLabel(x, payments)}</td>
-                  <td>{fmtDate(x.dueDate)}</td>
-                  <td className="num">{thousands(x.amount)}</td>
-                </tr>
-              ))}
-              {p.pricePerParticipant && (
-                <tr className="pv-total">
-                  <td colSpan={2}>Total por estudiante</td>
-                  <td className="num">{thousands(p.pricePerParticipant)}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <h2>Vigencia y condiciones</h2>
+          <p className="pv-cond">
+            Propuesta válida hasta el {fmtDate(p.validUntil)}. El monto está en {currencyName(p.saleCurrency)}
+            .
+            {p.saleCurrency !== 'MXN' &&
+              ' El monto expresado en pesos mexicanos es aproximado a un tipo de cambio del día de hoy.'}
+            {p.assumptions && (
+              <>
+                {'\n\n'}
+                {p.assumptions}
+              </>
+            )}
+          </p>
         </section>
-      )}
 
-      {p.volumePrices && (
-        <section>
-          <h2>Precio por estudiante según el tamaño del grupo</h2>
-          <table aria-label="Precio por tamaño del grupo">
-            <thead>
-              <tr>
-                <th>Estudiantes inscritos</th>
-                <th className="num">Precio por estudiante ({p.saleCurrency})</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.volumePrices.map((v, i, all) => (
-                <tr key={v.participants}>
-                  <td>
-                    {i === all.length - 1
-                      ? `${v.participants} o más`
-                      : `${v.participants} a ${all[i + 1]!.participants - 1}`}
-                  </td>
-                  <td className="num">{thousands(v.pricePerParticipant)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <section>
-        <h2>Vigencia y condiciones</h2>
-        <p className="pv-cond">
-          Propuesta válida hasta el {fmtDate(p.validUntil)}. El monto está en {currencyName(p.saleCurrency)}.
-          {p.saleCurrency !== 'MXN' &&
-            ' El monto expresado en pesos mexicanos es aproximado a un tipo de cambio del día de hoy.'}
-          {p.assumptions && (
-            <>
-              {'\n\n'}
-              {p.assumptions}
-            </>
-          )}
-        </p>
-      </section>
-
-      {p.contact?.name && (
-        <aside className="pv-contact" aria-label="Contacto">
-          <span className="pv-label">Tu ejecutivo de viaje</span>
-          <strong>
-            {p.contact.name}
-            {p.contact.office && ` · ${p.contact.office}`}
-          </strong>
-          {p.contact.email && <a href={`mailto:${p.contact.email}`}>{p.contact.email}</a>}
-        </aside>
-      )}
+        {p.contact?.name && (
+          <aside className="pv-contact" aria-label="Contacto">
+            <span className="pv-label">Tu ejecutivo de viaje</span>
+            <strong>
+              {p.contact.name}
+              {p.contact.office && ` · ${p.contact.office}`}
+            </strong>
+            {p.contact.email && <a href={`mailto:${p.contact.email}`}>{p.contact.email}</a>}
+          </aside>
+        )}
+      </div>
 
       {legend}
       <footer className="pv-footer">
