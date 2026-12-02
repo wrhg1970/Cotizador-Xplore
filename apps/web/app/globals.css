@@ -4271,3 +4271,229 @@ article.proposal .pv-link-th {
 article.proposal .pv-link-th.video {
   background: linear-gradient(135deg, #335c7d, #0b2640);
 }
+
+/* Proposal in at most 2 printed pages (Will, 2026-12-02, option B): compact everywhere,
+   side by side from tablet width and on paper; on paper, itinerary days and notes cut to 2 lines. */
+article.proposal {
+  font-size: 12px;
+  line-height: 1.4;
+  --pv-pad: clamp(14px, 3vw, 22px);
+  padding-bottom: 14px;
+}
+article.proposal .hero > img {
+  max-height: 150px;
+}
+article.proposal .hero-text {
+  padding: 12px var(--pv-pad) 44px;
+}
+article.proposal .kicker {
+  margin: 8px 0 2px;
+  font-size: 10px;
+}
+article.proposal h1 {
+  font-size: 24px;
+}
+article.proposal .hero-for {
+  margin-top: 4px;
+}
+article.proposal .pv-price {
+  margin-top: -34px;
+  border-radius: 12px;
+}
+article.proposal .pv-price-main,
+article.proposal .pv-price-aside {
+  padding: 8px 14px;
+  gap: 4px;
+}
+article.proposal .price {
+  font-size: 26px;
+}
+article.proposal .pv-label {
+  font-size: 9px;
+}
+article.proposal .pv-price-aside strong {
+  font-size: 12px;
+}
+article.proposal .pv-photos {
+  margin-top: 8px;
+}
+article.proposal .pv-photo-strip img {
+  aspect-ratio: 2 / 1;
+  border-radius: 6px;
+}
+article.proposal .pv-photos figcaption {
+  font-size: 8px;
+  margin-top: 2px;
+}
+article.proposal .pv-facts {
+  gap: 6px;
+  margin-top: 8px;
+}
+article.proposal .pv-facts > div {
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+article.proposal .pv-facts dt {
+  font-size: 9px;
+}
+article.proposal .pv-facts dd {
+  margin: 0;
+}
+article.proposal section {
+  margin-top: 12px;
+}
+article.proposal section > p {
+  margin: 6px 0 0;
+}
+article.proposal h2 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+article.proposal h2::before {
+  height: 14px;
+  width: 4px;
+}
+article.proposal .pv-cols {
+  gap: 8px;
+}
+article.proposal .pv-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+article.proposal .pv-box h3 {
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+article.proposal .pv-box li {
+  padding: 1px 0 1px 17px;
+}
+article.proposal .pv-box li::before {
+  width: 12px;
+  height: 12px;
+  font-size: 8px;
+  top: 3px;
+}
+article.proposal .pv-note {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--pv-muted);
+}
+article.proposal .pv-links {
+  gap: 6px;
+}
+article.proposal .pv-link {
+  padding: 4px;
+  gap: 6px;
+  border-radius: 8px;
+}
+article.proposal .pv-link-th {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+article.proposal .pv-link b {
+  font-size: 11px;
+}
+article.proposal .pv-link small {
+  font-size: 9px;
+}
+article.proposal ol.timeline {
+  display: grid;
+  gap: 6px 14px;
+}
+article.proposal ol.timeline li {
+  grid-template-columns: 34px 1fr;
+  gap: 8px;
+  padding: 0;
+}
+article.proposal ol.timeline li::after {
+  display: none;
+}
+article.proposal ol.timeline .day {
+  border-radius: 6px;
+  padding: 2px 0;
+  font-size: 8px;
+}
+article.proposal ol.timeline .day b {
+  font-size: 13px;
+}
+article.proposal ol.timeline strong {
+  margin-top: 0;
+}
+article.proposal ol.timeline p {
+  margin: 0;
+  font-size: 11px;
+}
+article.proposal .pv-wt {
+  padding: 2px 10px;
+  font-size: 11px;
+}
+article.proposal th {
+  font-size: 9px;
+  padding: 3px 8px;
+}
+article.proposal td {
+  padding: 3px 8px;
+}
+article.proposal .pv-tables,
+article.proposal .pv-end {
+  display: grid;
+  gap: 0 16px;
+  margin: 0 var(--pv-pad);
+  align-items: end;
+}
+article.proposal .pv-tables {
+  align-items: start;
+}
+article.proposal .pv-tables section,
+article.proposal .pv-end section {
+  margin-left: 0;
+  margin-right: 0;
+}
+article.proposal .pv-cond {
+  font-size: 10.5px;
+}
+article.proposal .pv-contact {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+article.proposal .pv-contact strong {
+  font-size: 13px;
+}
+article.proposal .pv-footer {
+  margin-top: 10px;
+  padding-top: 6px;
+  font-size: 9px;
+}
+@media print, (min-width: 700px) {
+  article.proposal .pv-facts {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  article.proposal .pv-links {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  article.proposal ol.timeline {
+    grid-template-columns: 1fr 1fr;
+  }
+  article.proposal .pv-tables {
+    grid-template-columns: 3fr 2fr;
+  }
+  article.proposal .pv-end {
+    grid-template-columns: 2fr 1fr;
+  }
+  article.proposal .pv-tables > :only-child,
+  article.proposal .pv-end > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+@media print {
+  article.proposal ol.timeline p,
+  article.proposal .pv-note {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
