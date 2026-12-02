@@ -1703,6 +1703,24 @@ dialog.welcome ol {
   padding: 4px 12px;
   font-size: 0.78rem;
 }
+/* Crear viaje en WeTravel (Will, 2026-12-01): WeTravel's step in the brand orange. */
+button.wt {
+  background: #ec6206;
+  border-color: #ec6206;
+  color: #fff;
+}
+.wt-preview {
+  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.wt-preview td:first-child {
+  color: var(--muted);
+  width: 170px;
+}
 .auth-strip button.link,
 .send-box button.link {
   padding: 0;

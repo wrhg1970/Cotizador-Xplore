@@ -11,6 +11,7 @@ import { thousands } from '../../lib/format';
 import { preview, TotalsBar } from './LiveTotals';
 import { PaymentSchedule, photosOf, ProposalContent } from './ProposalContent';
 import { ShareLinks } from './ShareLinks';
+import { WeTravelTrip } from './WeTravelTrip';
 import { VersionChanges } from './VersionChanges';
 import { SheetImport } from './SheetImport';
 import { SheetSummary } from './SheetSummary';
@@ -439,6 +440,15 @@ export default function QuoteEditorPage() {
           >
             {accepted ? 'Enviar al colegio →' : '🔒 Enviar al colegio'}
           </button>
+        )}
+        {/* Will (2026-12-01): only the super admin and authorizers publish the authorized trip. */}
+        {approver && req && ['APPROVED', 'SENT'].includes(q.status) && (
+          <WeTravelTrip
+            versionId={q.id}
+            tripUrl={req.wetravelTripUrl}
+            tripVersionId={req.wetravelTripVersionId}
+            onSaved={(t) => setReq({ ...req, ...t })}
+          />
         )}
         {q.status === 'SENT' && (
           <Link className="button" href={`/solicitudes/${q.requestId}`}>

@@ -53,6 +53,44 @@ export interface WeTravel {
   listTrips(query?: string): Promise<WeTravelTrip[]>;
   /** The trip's itinerary as proposal days (GET /trips/{uuid}/itinerary). */
   tripItinerary(uuid: string): Promise<{ day: number; title: string; details?: string }[]>;
+  /** POST /trips (WeTravel publishes it at once) or PATCH /trips/{uuid} when `uuid` is given. */
+  saveTrip(body: TripBody, uuid?: string): Promise<CreatedTrip>;
+  /** POST /images (multipart); the photo's Filestack URL, ready for `images`. */
+  uploadImage(file: { bytes: Uint8Array; mimeType: string; fileName: string }): Promise<string>;
+}
+
+/** WeTravel v3 CreateTrip, only the fields we fill. Amounts in cents; price and deposit whole units. */
+export interface TripBody {
+  title: string;
+  description: string;
+  external_id: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  min_people: number;
+  max_people: number;
+  visibility: 'private';
+  participants_visibility: 'me';
+  participant_fees: 'none';
+  images: { url: string }[];
+  destination: { title: string; country: string };
+  trip_options: [
+    {
+      name: string;
+      type: 'package';
+      price: number;
+      deposit?: number;
+      payment_plan?: NonNullable<PaymentLinkBody['package']['payment_plan']>;
+    },
+  ];
+  included_items: { title: string }[];
+  excluded_items: { title: string }[];
+}
+
+export interface CreatedTrip {
+  uuid: string;
+  url: string;
+  checkoutUrl: string | null;
 }
 
 export interface WeTravelTrip {
@@ -251,6 +289,73 @@ export function paymentLinkBody(s: LinkSource): PaymentLinkBody {
   return body;
 }
 
+export interface TripSource extends LinkSource {
+  city: string;
+  countryCode: string;
+  participants: number;
+  itinerary: { day: number; title: string; details?: string | null }[];
+  includes: string[];
+  exclusions: string[];
+  includesNote: string | null;
+  exclusionsNote: string | null;
+  photoUrls: string[];
+}
+
+// WeTravel's Trips Builder refuses cents in price and deposit (400); round up like the rest of the app.
+const wholeUnits = (c: number) => Math.ceil(c / 100) * 100;
+const items = (list: string[]) =>
+  [...new Set(list.map((t) => t.trim()).filter(Boolean))]
+    .slice(0, 100)
+    .map((t) => ({ title: t.slice(0, 255) }));
+
+/**
+ * The approved proposal as a WeTravel trip: the same client-safe data as the PDF (never costs, margins or
+ * internal concepts). Private, no fees on top, one package per student with the payment plan.
+ */
+export function tripBody(s: TripSource): TripBody {
+  const link = paymentLinkBody(s);
+  const price = wholeUnits(link.package.price);
+  const plan = link.package.payment_plan;
+  const option: TripBody['trip_options'][0] = { name: 'Estudiante', type: 'package', price };
+  if (plan) {
+    const deposit = wholeUnits(link.package.deposit ?? 0);
+    const installments = plan.installments.map((i) => ({ ...i }));
+    // WeTravel: installments must add up to price − deposit; rounding moves the difference to the last one.
+    const last = installments.at(-1);
+    if (last) last.amount += price - deposit - installments.reduce((t, i) => t + i.amount, 0);
+    if (installments.some((i) => i.amount < 1))
+      throw new WeTravelError(400, 'El plan de pagos no cuadra con el precio redondeado para WeTravel');
+    Object.assign(option, { deposit, payment_plan: { ...plan, installments } });
+  }
+  const itinerary = s.itinerary.map((d) => `Día ${d.day}: ${d.title}${d.details ? ` — ${d.details}` : ''}`);
+  const description = [
+    `${s.groupName} · ${s.city}`,
+    ...(itinerary.length ? ['', 'Itinerario', ...itinerary] : []),
+    ...(s.includesNote ? ['', s.includesNote] : []),
+    ...(s.exclusionsNote ? ['', s.exclusionsNote] : []),
+  ]
+    .join('\n')
+    .slice(0, 60_000);
+  return {
+    title: link.title,
+    description,
+    external_id: s.folio,
+    currency: s.currency,
+    start_date: s.departureDate,
+    end_date: s.returnDate,
+    min_people: 1,
+    max_people: Math.min(9999, Math.max(1, s.participants)),
+    visibility: 'private',
+    participants_visibility: 'me',
+    participant_fees: 'none',
+    images: s.photoUrls.map((url) => ({ url })),
+    destination: { title: s.city.slice(0, 1000), country: s.countryCode },
+    trip_options: [option],
+    included_items: items(s.includes),
+    excluded_items: items(s.exclusions),
+  };
+}
+
 export class HttpWeTravel implements WeTravel {
   private token: { value: string; until: number } | null = null;
 
@@ -318,6 +423,43 @@ export class HttpWeTravel implements WeTravel {
     }
     const json = (await res.json()) as Record<string, unknown>;
     return json;
+  }
+
+  async saveTrip(body: TripBody, uuid?: string): Promise<CreatedTrip> {
+    const res = await this.call(
+      `${this.baseUrl}/trips${uuid ? `/${encodeURIComponent(uuid)}` : ''}`,
+      uuid ? 'actualizar el viaje' : 'crear el viaje',
+      { method: uuid ? 'PATCH' : 'POST', body },
+    );
+    const t = (res.data ?? res) as { uuid?: unknown; url?: unknown; checkout_url?: unknown };
+    if (typeof t.uuid !== 'string' || !isWeTravelUrl(t.url))
+      throw new WeTravelError(502, 'Respuesta de WeTravel sin viaje');
+    return { uuid: t.uuid, url: t.url, checkoutUrl: isWeTravelUrl(t.checkout_url) ? t.checkout_url : null };
+  }
+
+  async uploadImage(file: { bytes: Uint8Array; mimeType: string; fileName: string }): Promise<string> {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(file.bytes)], { type: file.mimeType }), file.fileName);
+    const res = await fetch(`${this.baseUrl}/images`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await this.accessToken()}`, Accept: 'application/json' },
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) {
+      if (res.status === 401) this.token = null;
+      const why = await wetravelReason(res);
+      throw new WeTravelError(
+        res.status,
+        `WeTravel respondió ${res.status} al subir una foto${why ? `: ${why}` : ''}`,
+      );
+    }
+    // Docs: a multipart upload answers `completed` at once with { provider: 'filestack', handle }.
+    const job = (await res.json()) as { status?: string; image?: { handle?: unknown } };
+    const handle = job.image?.handle;
+    if (job.status !== 'completed' || typeof handle !== 'string' || !/^[\w-]{1,100}$/.test(handle))
+      throw new WeTravelError(502, 'WeTravel no terminó de subir una foto');
+    return `https://cdn.filestackcontent.com/${handle}`;
   }
 
   async linkTrip(linkUuid: string): Promise<string> {

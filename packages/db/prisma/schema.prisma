@@ -262,6 +262,11 @@ model TravelRequest {
   /// WeTravel payment link created from the winning version (uuid and checkout URL from their API).
   wetravelLinkId  String?             @unique @map("wetravel_link_id")
   wetravelUrl     String?             @map("wetravel_url")
+  /// WeTravel trip created from the authorized version (Will, 2026-12-01); one per request, updated in place.
+  wetravelTripUuid String?            @unique @map("wetravel_trip_uuid")
+  wetravelTripUrl String?             @map("wetravel_trip_url")
+  /// Version last published to that trip; another authorized version offers "Actualizar en WeTravel".
+  wetravelTripVersionId String?       @map("wetravel_trip_version_id") @db.Uuid
   /// Archived: hidden from every list, dashboard and alert; only an archived request can be purged for good.
   archivedAt      DateTime?           @map("archived_at") @db.Timestamptz(3)
   /// Optimistic concurrency (US-142).

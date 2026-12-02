@@ -65,6 +65,8 @@ export interface TravelRequestDto {
   lostReason: string | null;
   closedAt: string | null;
   wetravelUrl: string | null;
+  wetravelTripUrl: string | null;
+  wetravelTripVersionId: string | null;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
