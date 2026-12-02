@@ -124,6 +124,8 @@ function toDto(r: Row) {
     lostReason: r.lostReason,
     closedAt: r.closedAt?.toISOString() ?? null,
     wetravelUrl: r.wetravelUrl,
+    wetravelTripUrl: r.wetravelTripUrl,
+    wetravelTripVersionId: r.wetravelTripVersionId,
     archivedAt: r.archivedAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),

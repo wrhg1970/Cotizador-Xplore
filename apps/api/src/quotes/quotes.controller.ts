@@ -87,7 +87,14 @@ import {
 import { approvalRules } from '../settings/settings.js';
 import { agencyOfOffice, clientMailBrand, toBrand } from '../agency/brand.js';
 import { type AgencyBrand, type ApprovalRules } from '@ee/contracts';
-import { paymentLinkBody, type WeTravel, WETRAVEL, WeTravelError } from '../integrations/wetravel.js';
+import {
+  paymentLinkBody,
+  tripBody,
+  type TripSource,
+  type WeTravel,
+  WETRAVEL,
+  WeTravelError,
+} from '../integrations/wetravel.js';
 
 type Tx = Prisma.TransactionClient;
 export type FullVersion = QuoteVersion & {
@@ -1576,7 +1583,10 @@ export class QuotesController {
     const won = r.wonVersionId
       ? await this.prisma.quoteVersion.findUnique({ where: { id: r.wonVersionId } })
       : null;
-    const linked = won?.wetravelTrip ? WeTravelTripLink.safeParse(won.wetravelTrip).data?.uuid : undefined;
+    const linked =
+      (won?.wetravelTrip ? WeTravelTripLink.safeParse(won.wetravelTrip).data?.uuid : undefined) ??
+      r.wetravelTripUuid ??
+      undefined;
     if (!linked && !r.wetravelLinkId)
       throw new NotFoundException(
         'Liga el viaje de WeTravel en la propuesta vendida (pestaña Propuesta › Itinerario)',
@@ -1670,6 +1680,131 @@ export class QuotesController {
       });
       return { wetravelUrl: link.checkoutUrl };
     });
+  }
+
+  /**
+   * Will (2026-12-01): once a quote is authorized, the super admin or an authorizer creates the trip in
+   * WeTravel. One trip per request: a later approved version updates it instead of creating another.
+   */
+  private async tripTarget(user: AuthUser, id: string) {
+    const v = await this.prisma.quoteVersion.findUnique({ where: { id }, include: full });
+    if (!v) throw new NotFoundException('Cotización no encontrada');
+    const ref = await this.request(this.prisma, v.scenario.requestId, user);
+    const r = await this.prisma.travelRequest.findUniqueOrThrow({ where: { id: ref.id } });
+    if (!(isPlatformAdmin(user) || hasOfficeRole(user, r.officeId, ['APPROVER'])))
+      throw new ForbiddenException('Solo el súper admin o quien autoriza viajes');
+    if (!['APPROVED', 'SENT'].includes(v.status) || ['LOST', 'CANCELLED'].includes(r.status))
+      throw new ForbiddenException('Solo una cotización autorizada se publica en WeTravel');
+    const dto = toDto(v);
+    if (!dto.totals || dto.warnings.length)
+      throw new BadRequestException('La cotización tiene avisos pendientes (tipo de cambio o plan de pagos)');
+    const p = clientProposal(v, r, toBrand(await agencyOfOffice(this.prisma, r.officeId)));
+    const source: Omit<TripSource, 'photoUrls'> = {
+      folio: r.folio,
+      groupName: r.groupName,
+      city: r.city,
+      countryCode: r.countryCode,
+      departureDate: day(r.departureDate)!,
+      returnDate: day(r.returnDate)!,
+      currency: v.saleCurrency,
+      price: dto.totals.pricePerParticipant,
+      schedule: dto.paymentSchedule,
+      participants: v.participants,
+      itinerary: p.itinerary,
+      includes: p.includes,
+      exclusions: p.exclusions,
+      includesNote: p.includesNote,
+      exclusionsNote: p.exclusionsNote,
+    };
+    return { v, r, source, photoIds: photoList(v) };
+  }
+
+  /** What "Crear viaje en WeTravel" will send, to confirm first (client-safe fields only). */
+  @Get('quotes/:id/wetravel/trip')
+  async wetravelTripPreview(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
+    const { r, source, photoIds } = await this.tripTarget(user, id);
+    const body = this.tripBodyOr400({ ...source, photoUrls: [] });
+    const option = body.trip_options[0];
+    return {
+      mode: r.wetravelTripUuid ? 'update' : 'create',
+      title: body.title,
+      startDate: body.start_date,
+      endDate: body.end_date,
+      destination: `${source.city}, ${source.countryCode}`,
+      currency: body.currency,
+      price: option.price / 100,
+      deposit: option.deposit === undefined ? null : option.deposit / 100,
+      installments: option.payment_plan?.installments.length ?? 0,
+      maxPeople: body.max_people,
+      photos: photoIds.length,
+      days: source.itinerary.length,
+      includes: body.included_items.length,
+      excludes: body.excluded_items.length,
+    };
+  }
+
+  @Post('quotes/:id/wetravel/trip')
+  async wetravelTrip(@CurrentUser() user: AuthUser, @Req() req: Request, @Param('id', uuid) id: string) {
+    const { v, r, source, photoIds } = await this.tripTarget(user, id);
+    this.tripBodyOr400({ ...source, photoUrls: [] });
+    // shortcut: the server's WeTravel key is EE's account; other agencies need their own key first (multi-agency step 5).
+    if (!this.wetravel || user.agencyId !== EE_AGENCY_ID)
+      throw new ServiceUnavailableException('WeTravel no está configurado en el servidor');
+    const wt = this.wetravel;
+    const photos = photoIds.length
+      ? await this.prisma.requestAttachment.findMany({
+          where: { id: { in: photoIds }, requestId: r.id, mimeType: { startsWith: 'image/' } },
+          select: { id: true, fileName: true, mimeType: true, content: true },
+        })
+      : [];
+    let trip;
+    try {
+      const photoUrls: string[] = [];
+      for (const id of photoIds) {
+        const a = photos.find((x) => x.id === id);
+        if (a)
+          photoUrls.push(
+            await wt.uploadImage({ bytes: a.content, mimeType: a.mimeType, fileName: a.fileName }),
+          );
+      }
+      trip = await wt.saveTrip(tripBody({ ...source, photoUrls }), r.wetravelTripUuid ?? undefined);
+    } catch (e) {
+      if (!(e instanceof WeTravelError)) throw e;
+      if (e.status === 400) throw new BadRequestException(e.message);
+      throw new BadGatewayException(e.message);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      // shortcut: two simultaneous first clicks can each create a trip in WeTravel; only the first is kept here.
+      const { count } = await tx.travelRequest.updateMany({
+        where: { id: r.id, wetravelTripUuid: r.wetravelTripUuid },
+        data: {
+          wetravelTripUuid: trip.uuid,
+          wetravelTripUrl: trip.url,
+          wetravelTripVersionId: v.id,
+          // The trip's checkout is the payment link when none was made before.
+          ...(!r.wetravelUrl && trip.checkoutUrl ? { wetravelUrl: trip.checkoutUrl } : {}),
+        },
+      });
+      if (!count) throw new ConflictException({ code: 'WETRAVEL_EXISTS', message: 'Ya existe el viaje' });
+      await audit(tx, {
+        actorUserId: user.id,
+        action: r.wetravelTripUuid ? 'request.wetravel_trip_update' : 'request.wetravel_trip',
+        entityType: 'TravelRequest',
+        entityId: r.id,
+        correlationId: req.correlationId,
+        diff: { versionId: v.id, wetravelTripUuid: trip.uuid },
+      });
+      return { wetravelTripUrl: trip.url, wetravelTripVersionId: v.id };
+    });
+  }
+
+  private tripBodyOr400(s: TripSource) {
+    try {
+      return tripBody(s);
+    } catch (e) {
+      if (e instanceof WeTravelError) throw new BadRequestException(e.message);
+      throw e;
+    }
   }
 
   /** Role policy "tope de autorización": compared on the group price in pesos. */

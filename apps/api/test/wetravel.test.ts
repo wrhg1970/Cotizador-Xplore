@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { PaymentLinkBody, WeTravel } from '../src/integrations/wetravel.js';
+import type { PaymentLinkBody, TripBody, WeTravel } from '../src/integrations/wetravel.js';
 import {
   itineraryDays,
   orderBalance,
   studentNames,
   toTrip,
+  tripBody,
   WeTravelError,
   wetravelReason,
 } from '../src/integrations/wetravel.js';
@@ -55,6 +56,22 @@ class FakeWeTravel implements WeTravel {
       },
     ];
   }
+  trips: { body: TripBody; uuid?: string }[] = [];
+  uploads: string[] = [];
+  async saveTrip(body: TripBody, uuid?: string) {
+    if (this.fail) throw new WeTravelError(400, 'WeTravel respondió 400 al crear el viaje: Title is missing');
+    this.trips.push({ body, uuid });
+    const id = uuid ?? `trip-${uniq()}`;
+    return {
+      uuid: id,
+      url: `https://www.wetravel.com/trips/roma-${id}`,
+      checkoutUrl: `https://www.wetravel.com/checkout_embed?uuid=${id}`,
+    };
+  }
+  async uploadImage(file: { fileName: string }) {
+    this.uploads.push(file.fileName);
+    return `https://cdn.filestackcontent.com/h-${this.uploads.length}`;
+  }
   async tripItinerary(uuid: string) {
     return uuid === '12345678' ? [{ day: 1, title: 'Llegada', details: 'Aeropuerto · Hotel' }] : [];
   }
@@ -62,11 +79,11 @@ class FakeWeTravel implements WeTravel {
 
 const wt = new FakeWeTravel();
 let ctx: Awaited<ReturnType<typeof makeApp>>;
-const c: Record<'advisor' | 'quoter' | 'adminB', string> = {} as never;
+const c: Record<'advisor' | 'quoter' | 'adminB' | 'approver' | 'approverB', string> = {} as never;
 const ids: Record<string, string> = {};
 let officeA: string;
 
-async function wonRequest(status: 'WON' | 'SENT' = 'WON') {
+async function wonRequest(status: 'WON' | 'SENT' | 'APPROVED' = 'WON') {
   const r = await prisma.travelRequest.create({
     data: {
       folio: `EE-2027-${uniq().toUpperCase()}`,
@@ -89,7 +106,7 @@ async function wonRequest(status: 'WON' | 'SENT' = 'WON') {
     data: {
       scenarioId: scenario.id,
       number: 1,
-      status: 'SENT',
+      status: status === 'APPROVED' ? 'APPROVED' : 'SENT',
       saleCurrency: 'USD',
       participants: 10,
       chaperones: 0,
@@ -124,7 +141,7 @@ beforeAll(async () => {
   const login = async (
     key: keyof typeof c,
     officeId: string,
-    role: 'ADVISOR' | 'QUOTER' | 'OFFICE_ADMIN',
+    role: 'ADVISOR' | 'QUOTER' | 'OFFICE_ADMIN' | 'APPROVER',
   ) => {
     const u = await makeUser([{ officeId, role }]);
     ids[key] = u.id;
@@ -133,6 +150,8 @@ beforeAll(async () => {
   await login('advisor', officeA, 'ADVISOR');
   await login('quoter', officeA, 'QUOTER');
   await login('adminB', officeB, 'OFFICE_ADMIN');
+  await login('approver', officeA, 'APPROVER');
+  await login('approverB', officeB, 'APPROVER');
 });
 afterAll(async () => {
   await ctx.app.close();
@@ -180,6 +199,122 @@ describe('WeTravel payment link', () => {
     await link(c.quoter, r.version).expect(502);
     wt.fail = false;
     expect((await prisma.travelRequest.findUniqueOrThrow({ where: { id: r.id } })).wetravelUrl).toBeNull();
+  });
+});
+
+describe('WeTravel trip from the authorized quote', () => {
+  const trip = (cookie: string, versionId: string, method: 'get' | 'post' = 'post') =>
+    ctx.http()[method](`/api/v1/quotes/${versionId}/wetravel/trip`).set('Cookie', cookie);
+
+  it('maps the proposal to a private trip: whole-unit price, plan that adds up, no costs', () => {
+    const body = tripBody({
+      folio: 'EE-2027-ABC123',
+      groupName: 'Roma 2027',
+      city: 'Roma',
+      countryCode: 'IT',
+      departureDate: '2027-03-19',
+      returnDate: '2027-03-25',
+      currency: 'EUR',
+      price: '2450.40',
+      schedule: [
+        { number: 0, dueDate: '2026-12-15', amount: '500.20' },
+        { number: 1, dueDate: '2027-01-15', amount: '975.10' },
+        { number: 2, dueDate: '2027-02-15', amount: '975.10' },
+      ],
+      participants: 40,
+      itinerary: [{ day: 1, title: 'Llegada', details: 'Hotel' }],
+      includes: ['Hotel', 'Hotel', 'Guía'],
+      exclusions: ['Propinas'],
+      includesNote: null,
+      exclusionsNote: null,
+      photoUrls: ['https://cdn.filestackcontent.com/x'],
+    });
+    const [opt] = body.trip_options;
+    expect(opt.price).toBe(245100);
+    expect(opt.deposit).toBe(50100);
+    expect(opt.payment_plan!.installments.reduce((t, i) => t + i.amount, 0)).toBe(245100 - 50100);
+    expect(body).toMatchObject({
+      visibility: 'private',
+      participant_fees: 'none',
+      max_people: 40,
+      external_id: 'EE-2027-ABC123',
+      destination: { title: 'Roma', country: 'IT' },
+      images: [{ url: 'https://cdn.filestackcontent.com/x' }],
+      included_items: [{ title: 'Hotel' }, { title: 'Guía' }],
+      excluded_items: [{ title: 'Propinas' }],
+    });
+    expect(body.description).toContain('Día 1: Llegada — Hotel');
+    expect(JSON.stringify(body)).not.toMatch(/cost|margin|commission/i);
+  });
+
+  it('only the super admin or an authorizer of the office creates it, once; a new version updates it', async () => {
+    const r = await wonRequest('APPROVED');
+    await trip(c.quoter, r.version).expect(403);
+    await trip(c.advisor, r.version).expect(404);
+    await trip(c.approverB, r.version).expect(404);
+    await ctx.http().post(`/api/v1/quotes/${r.version}/wetravel/trip`).expect(401);
+
+    const preview = (await trip(c.approver, r.version, 'get').expect(200)).body;
+    expect(preview).toMatchObject({
+      mode: 'create',
+      currency: 'USD',
+      maxPeople: 10,
+      destination: 'Roma, IT',
+    });
+
+    const res = await trip(c.approver, r.version).expect(201);
+    expect(res.body.wetravelTripUrl).toMatch(/^https:\/\/www\.wetravel\.com\/trips\//);
+    expect(wt.trips.at(-1)!.uuid).toBeUndefined();
+    const saved = await prisma.travelRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect(saved.wetravelTripVersionId).toBe(r.version);
+    expect(saved.wetravelUrl).toMatch(/checkout_embed/);
+    await prisma.auditLog.findFirstOrThrow({ where: { entityId: r.id, action: 'request.wetravel_trip' } });
+
+    // Corrected and re-approved: same trip, updated in place.
+    const v2 = await prisma.quoteVersion.create({
+      data: {
+        scenarioId: (await prisma.quoteVersion.findUniqueOrThrow({ where: { id: r.version } })).scenarioId,
+        number: 2,
+        status: 'APPROVED',
+        saleCurrency: 'USD',
+        participants: 12,
+        chaperones: 0,
+        staff: 0,
+        createdById: ids.quoter!,
+        lines: {
+          create: [
+            {
+              position: 1,
+              category: 'PER_PARTICIPANT',
+              description: 'Hotel',
+              quantity: 1,
+              unitCost: 1200,
+              currency: 'USD',
+            },
+          ],
+        },
+      },
+    });
+    expect((await trip(c.approver, v2.id, 'get').expect(200)).body.mode).toBe('update');
+    await trip(c.approver, v2.id).expect(201);
+    expect(wt.trips.at(-1)!.uuid).toBe(saved.wetravelTripUuid);
+    expect(wt.trips.at(-1)!.body.max_people).toBe(12);
+    const after = await prisma.travelRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect(after).toMatchObject({ wetravelTripUuid: saved.wetravelTripUuid, wetravelTripVersionId: v2.id });
+  });
+
+  it('refuses drafts and keeps nothing when WeTravel says no', async () => {
+    const r = await wonRequest('APPROVED');
+    await prisma.quoteVersion.update({ where: { id: r.version }, data: { status: 'IN_REVIEW' } });
+    await trip(c.approver, r.version).expect(403);
+    await prisma.quoteVersion.update({ where: { id: r.version }, data: { status: 'APPROVED' } });
+    wt.fail = true;
+    const res = await trip(c.approver, r.version).expect(400);
+    wt.fail = false;
+    expect(res.body.message).toContain('Title is missing');
+    expect(
+      (await prisma.travelRequest.findUniqueOrThrow({ where: { id: r.id } })).wetravelTripUuid,
+    ).toBeNull();
   });
 });
 
