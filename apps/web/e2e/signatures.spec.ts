@@ -70,8 +70,12 @@ test('approver corrects a quote, signs it and a second approver authorizes it', 
   await expect(card.getByRole('button', { name: 'Rechazar' })).toHaveCount(0);
   aur.once('dialog', (d) => void d.accept('Ajusto el hotel'));
   await card.getByRole('button', { name: 'Corregir' }).click();
-  await expect(aur).toHaveURL(new RegExp(`/cotizaciones/${version.id}`));
+  // Will, 2026-12-03: v1 is frozen and she corrects v2.
+  await expect(aur).not.toHaveURL(new RegExp(version.id));
   await expect(aur.getByRole('button', { name: 'Devolver al cotizador' })).toBeVisible();
+  const v2 = await prisma.quoteVersion.findFirstOrThrow({
+    where: { scenarioId: version.scenarioId, number: 2 },
+  });
   await aur.getByRole('button', { name: 'Firmar y enviar a autorización' }).click();
   await expect(aur.locator('.badge')).toHaveText('En revisión');
   await expect(aur.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0); // already signed
@@ -84,27 +88,32 @@ test('approver corrects a quote, signs it and a second approver authorizes it', 
   const bet = await pageFor(beto.cookie);
   await bet.goto('/aprobaciones');
   await expect(bet.getByRole('row', { name: new RegExp(req.folio) })).toContainText('Firmas 1/2');
-  await bet.goto(`/cotizaciones/${version.id}`);
+  await bet.goto(`/cotizaciones/${v2.id}`);
   const betStrip = bet.getByRole('status', { name: 'Estado de autorización' });
   await expect(betStrip.getByRole('button', { name: 'Aprobar', exact: true })).toBeVisible();
   await expect(betStrip.getByRole('button', { name: 'Devolver' })).toBeVisible();
   await bet.screenshot({ path: 'test-results/estado-arriba-autorizador.png' });
   await bet.goto(`/aprobaciones/${req.id}`);
-  const betCard = bet.getByRole('region', { name: 'Opción 1 v1' });
+  const betCard = bet.getByRole('region', { name: 'Opción 1 v2' });
   await expect(betCard).toContainText('Aurora Autoriza (la preparó). Falta la firma de otro autorizador');
   await bet.screenshot({ path: 'test-results/firmas-dictaminar.png', fullPage: true });
   bet.once('dialog', (d) => void d.accept(''));
-  await betCard.getByRole('button', { name: 'Aprobar v1' }).click();
+  await betCard.getByRole('button', { name: 'Aprobar v2' }).click();
   await expect(bet).toHaveURL(/\/solicitudes\//);
 
-  // Approved: correcting it freezes v1 and opens v2 for Beto.
-  await bet.goto(`/cotizaciones/${version.id}`);
+  // Approved: correcting it freezes v2 and opens v3 for Beto.
+  await bet.goto(`/cotizaciones/${v2.id}`);
   await bet.screenshot({ path: 'test-results/firmas-aprobada.png', fullPage: true });
   bet.once('dialog', (d) => void d.accept(''));
   await bet.getByRole('button', { name: 'Corregir' }).click();
-  await expect(bet).not.toHaveURL(new RegExp(version.id));
-  await expect(bet.locator('.badge')).toHaveText('Borrador');
-  expect((await prisma.quoteVersion.findUniqueOrThrow({ where: { id: version.id } })).status).toBe(
-    'SUPERSEDED',
+  await expect(bet).not.toHaveURL(new RegExp(v2.id));
+  await expect(bet.locator('.badge')).toHaveText('Devuelta');
+  expect((await prisma.quoteVersion.findUniqueOrThrow({ where: { id: v2.id } })).status).toBe('SUPERSEDED');
+  // The frozen one is read-only and points to the current version.
+  await bet.goto(`/cotizaciones/${version.id}`);
+  await expect(bet.getByRole('status', { name: 'Estado de autorización' })).toContainText(
+    'Congelada, solo lectura',
   );
+  await bet.getByRole('link', { name: /Ir a la versión 3/ }).click();
+  await expect(bet).not.toHaveURL(new RegExp(version.id));
 });

@@ -1299,14 +1299,19 @@ export class QuotesController {
     @Body(new ZodPipe(ReturnQuote)) body: z.infer<typeof ReturnQuote>,
   ) {
     const action = body.reject ? 'quote.rejected' : 'quote.rejected_for_changes';
-    const dto = await this.review(user, req, id, body.rowVersion, action, (v, r) => {
-      // The approver correcting it hands it back to the quoter with his note.
-      if (!this.correcting(user, r, v)) this.assertReviewer(user, v, r);
-      // shortcut: a rejection is a return whose comment starts with REJECTED_PREFIX; add a decision if it needs its own status.
-      const comment = body.reject ? `${REJECTED_PREFIX}${body.comment}` : body.comment;
-      return { status: 'RETURNED', decision: 'RETURNED', comment };
-    });
-    void this.notifier.notify({ kind: 'RETURNED', versionId: id }, user.id);
+    // shortcut: a rejection is a return whose comment starts with REJECTED_PREFIX; add a decision if it needs its own status.
+    const comment = body.reject ? `${REJECTED_PREFIX}${body.comment}` : body.comment;
+    const current = await this.prisma.quoteVersion.findUnique({ where: { id }, select: { status: true } });
+    // The approver correcting it hands it back to the quoter with his note: that copy is already the new version.
+    const dto =
+      current?.status === 'RETURNED'
+        ? await this.review(user, req, id, body.rowVersion, action, (v, r) => {
+            if (!this.correcting(user, r, v)) this.assertReviewer(user, v, r);
+            return { status: 'RETURNED', decision: 'RETURNED', comment };
+          })
+        : // Will (2026-12-03): the returned version is frozen and the next one opens for the quoter.
+          await this.reopen(user, req, id, body.rowVersion, action, comment);
+    void this.notifier.notify({ kind: 'RETURNED', versionId: dto.id }, user.id);
     return dto;
   }
 
@@ -1332,8 +1337,8 @@ export class QuotesController {
   }
 
   /**
-   * The approver fixes a version himself (Will, 2026-11-23). In review, it goes back to editable;
-   * once approved, the approved one is frozen as superseded and a new version is opened from it.
+   * The approver fixes a version himself (Will, 2026-11-23). The version in review or approved is
+   * frozen as superseded and a new version is opened from it (Will, 2026-12-03, also in review).
    * He edits until he signs and sends it ("Firmar y enviar") or returns it to the quoter; having
    * corrected it, his signature then needs a second approver's.
    */
@@ -1345,43 +1350,58 @@ export class QuotesController {
     @Body(new ZodPipe(ReviewQuote)) body: z.infer<typeof ReviewQuote>,
   ) {
     const comment = body.comment ? `${CORRECTION_PREFIX}: ${body.comment}` : CORRECTION_PREFIX;
-    const current = await this.prisma.quoteVersion.findUnique({ where: { id }, select: { status: true } });
-    if (current?.status !== 'APPROVED')
-      return this.review(user, req, id, body.rowVersion, 'quote.correction_started', (v, r) => {
-        this.assertReviewer(user, v, r);
-        return { status: 'RETURNED', decision: 'RETURNED', comment };
-      });
+    return this.reopen(user, req, id, body.rowVersion, 'quote.correction_started', comment);
+  }
+
+  /**
+   * Freezes a version in review or approved (SUPERSEDED, read-only) and opens the next one from it,
+   * editable, carrying the reviewer's RETURNED note. Both keep the note in their history.
+   */
+  private reopen(
+    user: AuthUser,
+    req: Request,
+    id: string,
+    rowVersion: number,
+    action: string,
+    comment: string,
+  ) {
     return this.prisma.$transaction(async (tx) => {
-      const v = await tx.quoteVersion.findUniqueOrThrow({ where: { id }, include: full });
+      const v = await tx.quoteVersion.findUnique({ where: { id }, include: full });
+      if (!v) throw new NotFoundException('Cotización no encontrada');
       const r = await this.request(tx, v.scenario.requestId, user);
+      if (v.status !== 'IN_REVIEW' && v.status !== 'APPROVED')
+        throw new ForbiddenException('La versión no está en revisión');
       this.assertReviewer(user, { ...v, status: 'IN_REVIEW' }, r);
       if (r.status !== 'QUOTING')
-        throw new ForbiddenException('Solo se corrige con la solicitud en cotización');
+        throw new ForbiddenException('Solo se corrige o devuelve con la solicitud en cotización');
       const last = await this.latest(tx, v.scenarioId);
       if (last.id !== id)
         throw new ConflictException({ code: 'NOT_LATEST', message: 'Ya hay una versión más nueva' });
       const { count } = await tx.quoteVersion.updateMany({
-        where: { id, rowVersion: body.rowVersion, status: 'APPROVED' },
+        where: { id, rowVersion, status: v.status },
         data: { status: 'SUPERSEDED', rowVersion: { increment: 1 } },
       });
       if (!count) throw conflict();
-      const next = await copyVersion(tx, v, v.scenarioId, v.number + 1, user.id);
-      await tx.quoteReview.create({
-        data: {
-          versionId: next.id,
-          reviewerId: user.id,
-          decision: 'RETURNED',
-          comment,
-          calculationHash: snapshotHash(next),
-        },
-      });
+      // Same preparer: returning or correcting doesn't make the approver its author (signatures.ts).
+      const next = await copyVersion(tx, v, v.scenarioId, v.number + 1, v.createdById);
+      await tx.quoteVersion.update({ where: { id: next.id }, data: { status: 'RETURNED' } });
+      for (const versionId of [id, next.id])
+        await tx.quoteReview.create({
+          data: {
+            versionId,
+            reviewerId: user.id,
+            decision: 'RETURNED',
+            comment,
+            calculationHash: snapshotHash(versionId === id ? v : next),
+          },
+        });
       await audit(tx, {
         actorUserId: user.id,
-        action: 'quote.correction_started',
+        action,
         entityType: 'QuoteVersion',
-        entityId: next.id,
+        entityId: id,
         correlationId: req.correlationId,
-        diff: { from: id, status: { from: 'APPROVED', to: 'SUPERSEDED' }, number: next.number, comment },
+        diff: { to: next.id, status: { from: v.status, to: 'SUPERSEDED' }, number: next.number, comment },
       });
       return toDto(await tx.quoteVersion.findUniqueOrThrow({ where: { id: next.id }, include: full }));
     });

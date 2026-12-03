@@ -19,7 +19,15 @@ const CHANGE = { ADDED: 'Nuevo', REMOVED: 'Quitado', CHANGED: 'Cambió' } as con
 const show = (x: string | number | null) => (x === null || x === '' ? '—' : thousands(x));
 
 /** "Comparar contra versión anterior": headline fields, totals and concepts that changed. */
-export function VersionChanges({ quoteId, rowVersion }: { quoteId: string; rowVersion: number }) {
+export function VersionChanges({
+  quoteId,
+  rowVersion,
+  open,
+}: {
+  quoteId: string;
+  rowVersion: number;
+  open?: boolean;
+}) {
   const [c, setC] = useState<Comparison | null>(null);
   useEffect(() => {
     api<Comparison>(`/quotes/${quoteId}/compare`).then(setC, () => setC(null));
@@ -27,7 +35,7 @@ export function VersionChanges({ quoteId, rowVersion }: { quoteId: string; rowVe
   if (!c?.previous) return null;
   const none = !c.fields.length && !c.lines.length;
   return (
-    <details className="card" style={{ marginBottom: 16 }}>
+    <details className="card" style={{ marginBottom: 16 }} open={open}>
       <summary>
         Cambios contra la versión {c.previous.number}
         {none ? ' (sin cambios)' : ` (${c.fields.length + c.lines.length})`}
