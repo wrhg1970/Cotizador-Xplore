@@ -325,9 +325,8 @@ export default function QuoteEditorPage() {
         method: 'POST',
         body: { rowVersion: q.rowVersion, ...(comment ? { comment } : {}) },
       });
-      // An approved one opens a new version; one in review stays the same version.
-      if (v.id !== q.id) return router.push(`/cotizaciones/${v.id}`);
-      load(v);
+      // The corrected version is frozen and a new one opens from it.
+      router.push(`/cotizaciones/${v.id}`);
     } catch (e) {
       setError(errorText(e));
     }
@@ -362,6 +361,7 @@ export default function QuoteEditorPage() {
     if (comment) void act('return', { comment });
   };
   const sig = signatureCount(q, req?.assignee?.id);
+  const newest = scenarios.find((s) => s.id === q.scenarioId)?.latest;
   // Will (2026-11-23): the authorization state, last step and his buttons at the top, not at the bottom.
   const authStrip = (
     <div className="auth-strip" role="status" aria-label="Estado de autorización">
@@ -405,6 +405,14 @@ export default function QuoteEditorPage() {
           </>
         )}
       </span>
+      {q.status === 'SUPERSEDED' && newest && newest.id !== q.id && (
+        <span className="last">
+          🔒 Congelada, solo lectura ·{' '}
+          <Link href={`/cotizaciones/${newest.id}`}>
+            Ir a la versión {newest.number} ({QUOTE_STATUS_LABEL[newest.status]})
+          </Link>
+        </span>
+      )}
       <span className="row">
         {(works || correcting) && !pickedElsewhere && ['DRAFT', 'RETURNED'].includes(q.status) && (
           <button type="button" onClick={() => void act('submit')}>
@@ -489,6 +497,8 @@ export default function QuoteEditorPage() {
       // Fully approved (last signature): the request's ficha shows it on top (Will, 2026-11-10).
       if (action === 'approve' && next.status === 'APPROVED')
         return router.push(`/solicitudes/${q.requestId}`);
+      // Devolver freezes this version and opens the next one (Will, 2026-12-03).
+      if (next.id !== q.id) return router.push(`/cotizaciones/${next.id}`);
       load(next);
     } catch (e) {
       setError(errorText(e));
@@ -1495,7 +1505,7 @@ export default function QuoteEditorPage() {
                   este no se puede enviar a autorización ni autorizar mientras aquel siga aprobado.
                 </p>
               )}
-              <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />
+              <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} open={q.status === 'RETURNED'} />
               <p className="muted">
                 El envío al colegio se habilita cuando el escenario esté aprobado. Usa el botón de la franja
                 de autorización, arriba.
