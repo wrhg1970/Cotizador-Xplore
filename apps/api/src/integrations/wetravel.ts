@@ -228,7 +228,10 @@ export async function wetravelReason(res: Response): Promise<string> {
   const errors = body?.errors;
   const first = Array.isArray(errors) ? errors[0] : errors;
   const raw =
-    body?.message ?? body?.error ?? (typeof first === 'object' && first ? JSON.stringify(first) : first);
+    body?.message ??
+    body?.error ??
+    body?.code ??
+    (typeof first === 'object' && first ? JSON.stringify(first) : first);
   return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').slice(0, 200) : '';
 }
 
