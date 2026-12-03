@@ -40,6 +40,7 @@ export function WeTravelTrip({
   const [preview, setPreview] = useState<TripPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const upToDate = tripUrl && tripVersionId === versionId;
 
   async function run(step: () => Promise<void>) {
@@ -57,7 +58,13 @@ export function WeTravelTrip({
     run(async () => setPreview(await api<TripPreview>(`/quotes/${versionId}/wetravel/trip`)));
   const save = () =>
     run(async () => {
-      onSaved(await api(`/quotes/${versionId}/wetravel/trip`, { method: 'POST' }));
+      const { warning, ...saved } = await api<{
+        wetravelTripUrl: string;
+        wetravelTripVersionId: string;
+        warning: string | null;
+      }>(`/quotes/${versionId}/wetravel/trip`, { method: 'POST' });
+      onSaved(saved);
+      setWarning(warning);
       setPreview(null);
     });
 
@@ -74,6 +81,7 @@ export function WeTravelTrip({
           {tripUrl ? 'Actualizar en WeTravel' : 'Crear viaje en WeTravel'}
         </button>
       )}
+      {warning && <span className="warn-text">{warning}</span>}
       {error && (
         <span className="error" role="alert">
           {error}

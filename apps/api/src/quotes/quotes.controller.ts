@@ -18,7 +18,7 @@ import {
   Res,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import {
   CreateScenario,
@@ -33,6 +33,7 @@ import {
   RevokeApproval,
   ReviewQuote,
   SendQuote,
+  TeamEdit,
   UpdateQuote,
 } from '@ee/contracts';
 import {
@@ -70,7 +71,14 @@ import { ENV, type Env } from '../env.js';
 import { hash as tokenHash } from './share.controller.js';
 import { PRISMA } from '../prisma.service.js';
 import { approvalLimitMxn, canExportInternalXlsx, hasOfficeRole, isPlatformAdmin } from '../auth/authz.js';
-import { canView, canViewQuotes, canWorkQuotes, type RequestRef } from '../requests/request-policy.js';
+import {
+  canEditQuoteAsTeam,
+  canView,
+  canViewQuotes,
+  canWorkQuotes,
+  type RequestRef,
+} from '../requests/request-policy.js';
+import { trackTeamEdits } from './team-edits.js';
 import { ZodPipe } from '../zod.pipe.js';
 import { quoteWorkbook } from './quote-xlsx.js';
 import { compareVersions } from './compare.js';
@@ -493,6 +501,8 @@ export function snapshotHash(v: FullVersion) {
     freePlaces: _fp,
     // Engine mode, already reflected in totals; kept out so older approvals keep their hash.
     freeCourseByRatio: _fc,
+    // Review marks, not part of what gets signed.
+    teamEdits: _te,
     lines,
     ...rest
   } = toDto(v);
@@ -562,6 +572,7 @@ export function toDto(v: FullVersion) {
     links: v.links ? ProposalLink.array().parse(v.links) : [],
     showVolumePrices: v.showVolumePrices,
     flight,
+    teamEdits: TeamEdit.array().parse(v.teamEdits ?? []),
     paymentSchedule: pay.payments,
     freePlaces: v.studentsPerFreePlace ? freePlaces(v.participants, v.studentsPerFreePlace) : null,
     lines: v.lines.map((l) => ({
@@ -1044,16 +1055,57 @@ export class QuotesController {
     return this.prisma.$transaction(async (tx) => {
       const v = await tx.quoteVersion.findUnique({
         where: { id },
-        include: { scenario: true, fxRates: true, reviews: { orderBy: { createdAt: 'asc' } } },
+        include: {
+          scenario: true,
+          fxRates: true,
+          lines: { orderBy: { position: 'asc' } },
+          reviews: { orderBy: { createdAt: 'asc' } },
+        },
       });
       if (!v) throw new NotFoundException('Cotización no encontrada');
-      this.assertEditor(user, await this.request(tx, v.scenario.requestId, user), v);
+      const r = await this.request(tx, v.scenario.requestId, user);
+      const correcting = this.correcting(user, r, v);
+      const quoter = canWorkQuotes(user, r) || correcting;
+      const team =
+        !quoter &&
+        canEditQuoteAsTeam(
+          user,
+          r,
+          !!(await tx.requestMember.count({ where: { requestId: r.id, userId: user.id } })),
+        );
+      if (!team) this.assertEditor(user, r, v);
       await assertScenarioOpen(tx, v.scenario.requestId, v.scenarioId);
       if (!(EDITABLE as readonly string[]).includes(v.status))
         throw new ForbiddenException('Solo se editan versiones en borrador o devueltas');
       if (v.rowVersion !== body.rowVersion) throw conflict();
 
-      const { lines, fxRates, rowVersion, validUntil, ...fields } = body;
+      const { lines: input, fxRates, rowVersion, validUntil, ...fields } = body;
+      // Chaperones' seguro/kit/transfer always follow the student's (shared engine rule).
+      // A saved line keeps its id (once), so the team's marks stay on it; anything else is new.
+      const savedIds = new Set(v.lines.map((l) => l.id));
+      const lines =
+        input &&
+        syncChaperoneLines(input).map(({ id: lineId, ...l }) => {
+          const keep = lineId && savedIds.delete(lineId);
+          return {
+            ...l,
+            id: keep ? lineId : randomUUID(),
+            quantity: new Prisma.Decimal(l.quantity).toFixed(),
+            unitCost: new Prisma.Decimal(l.unitCost).toFixed(),
+          };
+        });
+      const previousEdits = TeamEdit.array().parse(v.teamEdits ?? []);
+      const teamEdits =
+        lines && (team || correcting || previousEdits.length)
+          ? trackTeamEdits(
+              previousEdits,
+              v.lines.map((l) => ({ ...l, quantity: l.quantity.toFixed(), unitCost: l.unitCost.toFixed() })),
+              lines,
+              // The approver's corrections go orange too (Will, 2026-12-03).
+              team || correcting ? { id: user.id, name: user.name } : null,
+              new Date().toISOString(),
+            )
+          : undefined;
       const saleCurrency = fields.saleCurrency ?? v.saleCurrency;
       // Stored rates point at the old sale currency; silently re-labelling them would misprice.
       if (saleCurrency !== v.saleCurrency && !fxRates && v.fxRates.length)
@@ -1119,6 +1171,7 @@ export class QuotesController {
           ...(flight !== undefined ? { flight: json(flight) } : {}),
           ...(wetravelTrip !== undefined ? { wetravelTrip: json(wetravelTrip) } : {}),
           ...(links !== undefined ? { links: links.length ? json(links) : Prisma.DbNull } : {}),
+          ...(teamEdits ? { teamEdits: teamEdits.length ? json(teamEdits) : Prisma.DbNull } : {}),
           rowVersion: { increment: 1 },
           // Editing (e.g. after being returned) moves the version to the current gratuities rule.
           freeCourseByRatio: true,
@@ -1128,8 +1181,7 @@ export class QuotesController {
       if (lines) {
         await tx.quoteLine.deleteMany({ where: { versionId: id } });
         await tx.quoteLine.createMany({
-          // Chaperones' seguro/kit/transfer always follow the student's (shared engine rule).
-          data: syncChaperoneLines(lines).map((l, position) => ({
+          data: lines.map((l, position) => ({
             ...l,
             versionId: id,
             position,
@@ -1162,6 +1214,7 @@ export class QuotesController {
         diff: {
           fields: Object.keys(fields).concat(validUntil !== undefined ? ['validUntil'] : []),
           ...(lines ? { lines: lines.length } : {}),
+          ...(team ? { by: 'commercial-team' } : {}),
           ...(fxRates
             ? { fxRates: fxRates.map((f) => ({ from: f.fromCurrency, rate: f.rate, source: f.source })) }
             : {}),
@@ -1299,14 +1352,19 @@ export class QuotesController {
     @Body(new ZodPipe(ReturnQuote)) body: z.infer<typeof ReturnQuote>,
   ) {
     const action = body.reject ? 'quote.rejected' : 'quote.rejected_for_changes';
-    const dto = await this.review(user, req, id, body.rowVersion, action, (v, r) => {
-      // The approver correcting it hands it back to the quoter with his note.
-      if (!this.correcting(user, r, v)) this.assertReviewer(user, v, r);
-      // shortcut: a rejection is a return whose comment starts with REJECTED_PREFIX; add a decision if it needs its own status.
-      const comment = body.reject ? `${REJECTED_PREFIX}${body.comment}` : body.comment;
-      return { status: 'RETURNED', decision: 'RETURNED', comment };
-    });
-    void this.notifier.notify({ kind: 'RETURNED', versionId: id }, user.id);
+    // shortcut: a rejection is a return whose comment starts with REJECTED_PREFIX; add a decision if it needs its own status.
+    const comment = body.reject ? `${REJECTED_PREFIX}${body.comment}` : body.comment;
+    const current = await this.prisma.quoteVersion.findUnique({ where: { id }, select: { status: true } });
+    // The approver correcting it hands it back to the quoter with his note: that copy is already the new version.
+    const dto =
+      current?.status === 'RETURNED'
+        ? await this.review(user, req, id, body.rowVersion, action, (v, r) => {
+            if (!this.correcting(user, r, v)) this.assertReviewer(user, v, r);
+            return { status: 'RETURNED', decision: 'RETURNED', comment };
+          })
+        : // Will (2026-12-03): the returned version is frozen and the next one opens for the quoter.
+          await this.reopen(user, req, id, body.rowVersion, action, comment);
+    void this.notifier.notify({ kind: 'RETURNED', versionId: dto.id }, user.id);
     return dto;
   }
 
@@ -1332,11 +1390,32 @@ export class QuotesController {
   }
 
   /**
-   * The approver fixes a version himself (Will, 2026-11-23). In review, it goes back to editable;
-   * once approved, the approved one is frozen as superseded and a new version is opened from it.
+   * The approver fixes a version himself (Will, 2026-11-23). The version in review or approved is
+   * frozen as superseded and a new version is opened from it (Will, 2026-12-03, also in review).
    * He edits until he signs and sends it ("Firmar y enviar") or returns it to the quoter; having
    * corrected it, his signature then needs a second approver's.
    */
+  /** The quoter accepts the commercial team's changes: the orange marks go away, the values stay. */
+  @Post('quotes/:id/accept-team-edits')
+  async acceptTeamEdits(@CurrentUser() user: AuthUser, @Req() req: Request, @Param('id', uuid) id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const v = await tx.quoteVersion.findUnique({ where: { id }, include: full });
+      if (!v) throw new NotFoundException('Cotización no encontrada');
+      this.assertEditor(user, await this.request(tx, v.scenario.requestId, user), v);
+      // Marks only, not content: the row version stays so an open sheet can still save.
+      await tx.quoteVersion.update({ where: { id }, data: { teamEdits: Prisma.DbNull } });
+      await audit(tx, {
+        actorUserId: user.id,
+        action: 'quote.team_edits.accepted',
+        entityType: 'QuoteVersion',
+        entityId: id,
+        correlationId: req.correlationId,
+        diff: { accepted: TeamEdit.array().parse(v.teamEdits ?? []).length },
+      });
+      return toDto(await tx.quoteVersion.findUniqueOrThrow({ where: { id }, include: full }));
+    });
+  }
+
   @Post('quotes/:id/correct')
   async correct(
     @CurrentUser() user: AuthUser,
@@ -1345,43 +1424,58 @@ export class QuotesController {
     @Body(new ZodPipe(ReviewQuote)) body: z.infer<typeof ReviewQuote>,
   ) {
     const comment = body.comment ? `${CORRECTION_PREFIX}: ${body.comment}` : CORRECTION_PREFIX;
-    const current = await this.prisma.quoteVersion.findUnique({ where: { id }, select: { status: true } });
-    if (current?.status !== 'APPROVED')
-      return this.review(user, req, id, body.rowVersion, 'quote.correction_started', (v, r) => {
-        this.assertReviewer(user, v, r);
-        return { status: 'RETURNED', decision: 'RETURNED', comment };
-      });
+    return this.reopen(user, req, id, body.rowVersion, 'quote.correction_started', comment);
+  }
+
+  /**
+   * Freezes a version in review or approved (SUPERSEDED, read-only) and opens the next one from it,
+   * editable, carrying the reviewer's RETURNED note. Both keep the note in their history.
+   */
+  private reopen(
+    user: AuthUser,
+    req: Request,
+    id: string,
+    rowVersion: number,
+    action: string,
+    comment: string,
+  ) {
     return this.prisma.$transaction(async (tx) => {
-      const v = await tx.quoteVersion.findUniqueOrThrow({ where: { id }, include: full });
+      const v = await tx.quoteVersion.findUnique({ where: { id }, include: full });
+      if (!v) throw new NotFoundException('Cotización no encontrada');
       const r = await this.request(tx, v.scenario.requestId, user);
+      if (v.status !== 'IN_REVIEW' && v.status !== 'APPROVED')
+        throw new ForbiddenException('La versión no está en revisión');
       this.assertReviewer(user, { ...v, status: 'IN_REVIEW' }, r);
       if (r.status !== 'QUOTING')
-        throw new ForbiddenException('Solo se corrige con la solicitud en cotización');
+        throw new ForbiddenException('Solo se corrige o devuelve con la solicitud en cotización');
       const last = await this.latest(tx, v.scenarioId);
       if (last.id !== id)
         throw new ConflictException({ code: 'NOT_LATEST', message: 'Ya hay una versión más nueva' });
       const { count } = await tx.quoteVersion.updateMany({
-        where: { id, rowVersion: body.rowVersion, status: 'APPROVED' },
+        where: { id, rowVersion, status: v.status },
         data: { status: 'SUPERSEDED', rowVersion: { increment: 1 } },
       });
       if (!count) throw conflict();
-      const next = await copyVersion(tx, v, v.scenarioId, v.number + 1, user.id);
-      await tx.quoteReview.create({
-        data: {
-          versionId: next.id,
-          reviewerId: user.id,
-          decision: 'RETURNED',
-          comment,
-          calculationHash: snapshotHash(next),
-        },
-      });
+      // Same preparer: returning or correcting doesn't make the approver its author (signatures.ts).
+      const next = await copyVersion(tx, v, v.scenarioId, v.number + 1, v.createdById);
+      await tx.quoteVersion.update({ where: { id: next.id }, data: { status: 'RETURNED' } });
+      for (const versionId of [id, next.id])
+        await tx.quoteReview.create({
+          data: {
+            versionId,
+            reviewerId: user.id,
+            decision: 'RETURNED',
+            comment,
+            calculationHash: snapshotHash(versionId === id ? v : next),
+          },
+        });
       await audit(tx, {
         actorUserId: user.id,
-        action: 'quote.correction_started',
+        action,
         entityType: 'QuoteVersion',
-        entityId: next.id,
+        entityId: id,
         correlationId: req.correlationId,
-        diff: { from: id, status: { from: 'APPROVED', to: 'SUPERSEDED' }, number: next.number, comment },
+        diff: { to: next.id, status: { from: v.status, to: 'SUPERSEDED' }, number: next.number, comment },
       });
       return toDto(await tx.quoteVersion.findUniqueOrThrow({ where: { id: next.id }, include: full }));
     });
@@ -1758,14 +1852,23 @@ export class QuotesController {
         })
       : [];
     let trip;
+    let warning: string | null = null;
     try {
       const photoUrls: string[] = [];
       for (const id of photoIds) {
         const a = photos.find((x) => x.id === id);
-        if (a)
+        if (!a) continue;
+        try {
           photoUrls.push(
             await wt.uploadImage({ bytes: a.content, mimeType: a.mimeType, fileName: a.fileName }),
           );
+        } catch (e) {
+          if (!(e instanceof WeTravelError)) throw e;
+          // Will (2026-12-03): WeTravel refused a photo (403); the trip still goes, without photos, and says so.
+          photoUrls.length = 0;
+          warning = `${e.message}. El viaje se ${r.wetravelTripUuid ? 'actualizó' : 'creó'} sin fotos; agrégalas en WeTravel.`;
+          break;
+        }
       }
       trip = await wt.saveTrip(tripBody({ ...source, photoUrls }), r.wetravelTripUuid ?? undefined);
     } catch (e) {
@@ -1794,7 +1897,7 @@ export class QuotesController {
         correlationId: req.correlationId,
         diff: { versionId: v.id, wetravelTripUuid: trip.uuid },
       });
-      return { wetravelTripUrl: trip.url, wetravelTripVersionId: v.id };
+      return { wetravelTripUrl: trip.url, wetravelTripVersionId: v.id, warning };
     });
   }
 
@@ -1863,6 +1966,7 @@ export class QuotesController {
         data: {
           status: next.status,
           rowVersion: { increment: 1 },
+          ...(next.status === 'APPROVED' ? { teamEdits: Prisma.DbNull } : {}),
           ...(accepted === undefined
             ? {}
             : accepted

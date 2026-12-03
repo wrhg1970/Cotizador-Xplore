@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { CurrencyCode, LineCategory } from '@ee/contracts';
+import { CurrencyCode, LineCategory, type TeamEdit } from '@ee/contracts';
 import { FlightPanel } from './Flight';
 import { chaperoneMirrors, syncChaperoneLines } from '@ee/quote-engine';
 import { api, errorText } from '../../lib/api';
@@ -14,6 +14,7 @@ import { ShareLinks } from './ShareLinks';
 import { WeTravelTrip } from './WeTravelTrip';
 import { VersionChanges } from './VersionChanges';
 import { SheetImport } from './SheetImport';
+import { TeamEditsBanner } from './TeamEdits';
 import { SheetSummary } from './SheetSummary';
 import { QuoteHeader } from './QuoteHeader';
 import { Icon, ScenarioBar } from './ScenarioBar';
@@ -156,6 +157,7 @@ export default function QuoteEditorPage() {
   const [manualSend, setManualSend] = useState(false);
   const [block, setBlock] = useState<BlockTab>(SHEET_BLOCKS[0]!.category);
   const [folded, setFolded] = useState<LineCategory[]>([]);
+  const [team, setTeam] = useState<{ user: { id: string } }[]>([]);
 
   const load = useCallback((v: QuoteDto) => {
     // Every save or step adds audit events: keep the timeline in step.
@@ -177,6 +179,7 @@ export default function QuoteEditorPage() {
     api<QuoteDto>(`/quotes/${id}`).then(
       (v) => {
         load(v);
+        api<{ user: { id: string } }[]>(`/requests/${v.requestId}/team`).then(setTeam, () => setTeam([]));
         return api<TravelRequestDto>(`/requests/${v.requestId}`).then(setReq);
       },
       (e) => setError(errorText(e)),
@@ -196,10 +199,21 @@ export default function QuoteEditorPage() {
     lastReview?.decision === 'RETURNED' &&
     lastReview.reviewerId === me?.id &&
     !!lastReview.comment?.startsWith(CORRECTION_PREFIX);
-  const editable =
-    ['DRAFT', 'RETURNED'].includes(q.status) &&
-    req?.status === 'QUOTING' &&
-    (isOfficeAdmin(me, req.office.id) || me?.id === req.assignee?.id || correcting);
+  const open = ['DRAFT', 'RETURNED'].includes(q.status) && req?.status === 'QUOTING';
+  const quoter = open && (isOfficeAdmin(me, req!.office.id) || me?.id === req!.assignee?.id || correcting);
+  // Will (2026-12-03): the request's commercial executive and support people edit too; their changes go orange.
+  const editable = quoter || (open && team.some((m) => m.user.id === me?.id));
+  const edits = new Map(q.teamEdits.filter((e) => e.lineId).map((e) => [e.lineId!, e]));
+  const markOf = (l: QuoteLineDto, field?: keyof TeamEdit['from']) => {
+    const e = l.id ? edits.get(l.id) : undefined;
+    if (!e || (field && e.kind === 'CHANGED' && !(field in e.from))) return {};
+    const when = `${e.byName}, ${new Date(e.at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}`;
+    const before = field && e.from[field];
+    return {
+      className: 'team-edit',
+      title: e.kind === 'ADDED' ? `Nuevo · ${when}` : `Antes ${before ? thousands(before) : '—'} · ${when}`,
+    };
+  };
   const set = (patch: Partial<QuoteDto>) => setDraft({ ...draft, ...patch });
   const setLine = (i: number, patch: Partial<QuoteLineDto>) =>
     set({ lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
@@ -311,9 +325,8 @@ export default function QuoteEditorPage() {
         method: 'POST',
         body: { rowVersion: q.rowVersion, ...(comment ? { comment } : {}) },
       });
-      // An approved one opens a new version; one in review stays the same version.
-      if (v.id !== q.id) return router.push(`/cotizaciones/${v.id}`);
-      load(v);
+      // The corrected version is frozen and a new one opens from it.
+      router.push(`/cotizaciones/${v.id}`);
     } catch (e) {
       setError(errorText(e));
     }
@@ -348,6 +361,7 @@ export default function QuoteEditorPage() {
     if (comment) void act('return', { comment });
   };
   const sig = signatureCount(q, req?.assignee?.id);
+  const newest = scenarios.find((s) => s.id === q.scenarioId)?.latest;
   // Will (2026-11-23): the authorization state, last step and his buttons at the top, not at the bottom.
   const authStrip = (
     <div className="auth-strip" role="status" aria-label="Estado de autorización">
@@ -391,6 +405,14 @@ export default function QuoteEditorPage() {
           </>
         )}
       </span>
+      {q.status === 'SUPERSEDED' && newest && newest.id !== q.id && (
+        <span className="last">
+          🔒 Congelada, solo lectura ·{' '}
+          <Link href={`/cotizaciones/${newest.id}`}>
+            Ir a la versión {newest.number} ({QUOTE_STATUS_LABEL[newest.status]})
+          </Link>
+        </span>
+      )}
       <span className="row">
         {(works || correcting) && !pickedElsewhere && ['DRAFT', 'RETURNED'].includes(q.status) && (
           <button type="button" onClick={() => void act('submit')}>
@@ -475,6 +497,8 @@ export default function QuoteEditorPage() {
       // Fully approved (last signature): the request's ficha shows it on top (Will, 2026-11-10).
       if (action === 'approve' && next.status === 'APPROVED')
         return router.push(`/solicitudes/${q.requestId}`);
+      // Devolver freezes this version and opens the next one (Will, 2026-12-03).
+      if (next.id !== q.id) return router.push(`/cotizaciones/${next.id}`);
       load(next);
     } catch (e) {
       setError(errorText(e));
@@ -576,8 +600,8 @@ export default function QuoteEditorPage() {
             finalPrice: draft.flight.finalPrice || '0',
             supplier: draft.flight.supplier?.trim() || undefined,
           },
-          // Server-only fields would fail strict validation.
-          lines: lines.map(({ id: _id, lineTotal: _t, ...l }) => ({
+          // Server-only fields would fail strict validation; the id keeps the team's marks on the line.
+          lines: lines.map(({ lineTotal: _t, ...l }) => ({
             ...l,
             costSource: l.costSource ?? undefined,
             note: l.note?.trim() || undefined,
@@ -960,6 +984,15 @@ export default function QuoteEditorPage() {
                   se redondea hacia arriba al número entero.
                 </span>
               </div>
+              <TeamEditsBanner
+                edits={q.teamEdits}
+                canAccept={quoter}
+                onAccept={() =>
+                  api<QuoteDto>(`/quotes/${q.id}/accept-team-edits`, { method: 'POST' }).then(setQ, (e) =>
+                    setError(errorText(e)),
+                  )
+                }
+              />
               <div role="tablist" aria-label="Bloques de conceptos" className="tabs block-tabs">
                 {BLOCK_TABS.map((b, n) => (
                   <button
@@ -978,7 +1011,12 @@ export default function QuoteEditorPage() {
                       document.getElementById(`block-tab-${next.category}`)?.focus();
                     }}
                   >
-                    <span className="tab-name">{b.title}</span>
+                    <span className="tab-name">
+                      {b.title}
+                      {q.lines.some((l) => l.category === b.category && edits.has(l.id!)) && (
+                        <span className="team-dot" title="Con cambios del equipo comercial" />
+                      )}
+                    </span>
                     <span className="tab-amount">
                       {!live.ok
                         ? '—'
@@ -1083,9 +1121,10 @@ export default function QuoteEditorPage() {
                             </thead>
                             <tbody>
                               {rows.map(({ l, i }) => (
-                                <tr key={i}>
+                                <tr key={i} className={markOf(l).className && 'team-row'}>
                                   <td className="wide">
                                     <input
+                                      {...markOf(l, 'description')}
                                       aria-label={`Concepto ${i + 1}`}
                                       value={l.description}
                                       maxLength={300}
@@ -1100,6 +1139,7 @@ export default function QuoteEditorPage() {
                                       value={l.quantity}
                                       disabled={mirrors.has(i)}
                                       title={mirrors.has(i) ? 'Igual que el del estudiante' : undefined}
+                                      {...markOf(l, 'quantity')}
                                       onChange={(e) => setLine(i, { quantity: e.target.value.trim() })}
                                     />
                                     {(l.category === 'PER_CHAPERONE' || l.category === 'PER_STAFF') && (
@@ -1117,11 +1157,13 @@ export default function QuoteEditorPage() {
                                       value={l.unitCost}
                                       disabled={mirrors.has(i)}
                                       title={mirrors.has(i) ? 'Igual que el del estudiante' : undefined}
+                                      {...markOf(l, 'unitCost')}
                                       onChange={(e) => setLine(i, { unitCost: e.target.value.trim() })}
                                     />
                                   </td>
                                   <td>
                                     <select
+                                      {...markOf(l, 'currency')}
                                       aria-label={`Moneda ${i + 1}`}
                                       value={l.currency}
                                       disabled={mirrors.has(i)}
@@ -1151,7 +1193,12 @@ export default function QuoteEditorPage() {
                                       onChange={(e) => setLine(i, { note: e.target.value })}
                                     />
                                   </td>
-                                  <td className="num">{live.ok ? thousands(live.lineTotals[i]) : '—'}</td>
+                                  <td className="num">
+                                    {live.ok ? thousands(live.lineTotals[i]) : '—'}
+                                    {l.id && edits.get(l.id)?.kind === 'ADDED' && (
+                                      <span className="team-tag">Nuevo</span>
+                                    )}
+                                  </td>
                                   <td>
                                     <button
                                       className="secondary small"
@@ -1226,10 +1273,12 @@ export default function QuoteEditorPage() {
                           className="secondary small"
                           aria-label={`Agregar concepto: ${b.title}`}
                           onClick={() =>
-                            set({ lines: [...draft.lines, blankLine(draft.saleCurrency, b.category)] })
+                            set({
+                              lines: [...draft.lines, blankLine(draft.saleCurrency, b.category, 'Otro')],
+                            })
                           }
                         >
-                          + Agregar otro concepto
+                          + Otro
                         </button>
                       </div>
                     </fieldset>
@@ -1456,7 +1505,7 @@ export default function QuoteEditorPage() {
                   este no se puede enviar a autorización ni autorizar mientras aquel siga aprobado.
                 </p>
               )}
-              <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />
+              <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} open={q.status === 'RETURNED'} />
               <p className="muted">
                 El envío al colegio se habilita cuando el escenario esté aprobado. Usa el botón de la franja
                 de autorización, arriba.

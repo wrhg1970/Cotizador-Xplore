@@ -526,9 +526,9 @@ describe('authorization (US-071..076)', () => {
       rowVersion: s.body.rowVersion,
       comment: 'Revisa el margen',
     }).expect(201);
-    expect(r.body.status).toBe('RETURNED');
+    expect(r.body).toMatchObject({ status: 'RETURNED', number: 2 });
     await api()
-      .patch(`/api/v1/quotes/${v.id}`)
+      .patch(`/api/v1/quotes/${r.body.id}`)
       .set('Cookie', c.quoter)
       .send({ targetMarginRate: '0.2', rowVersion: r.body.rowVersion })
       .expect(200);

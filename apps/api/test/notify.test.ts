@@ -120,11 +120,13 @@ describe('email notices', () => {
     expect(to(u.advisor.email)).toEqual([]);
     expect(to(u.adminA.email)).toEqual([]); // the admin assigned it: no notice to themselves
 
-    await api()
-      .post(`/api/v1/quotes/${q.quoteId}/return`)
-      .set('Cookie', u.approver.cookie)
-      .send({ rowVersion: await rowVersion(q.quoteId), comment: 'Sube el margen a 25%' })
-      .expect(201);
+    q.quoteId = (
+      await api()
+        .post(`/api/v1/quotes/${q.quoteId}/return`)
+        .set('Cookie', u.approver.cookie)
+        .send({ rowVersion: await rowVersion(q.quoteId), comment: 'Sube el margen a 25%' })
+        .expect(201)
+    ).body.id;
     await vi.waitFor(() => expect(to(u.quoter.email)).toHaveLength(2));
     expect(to(u.quoter.email)[1]!.subject).toBe(`Te devolvieron la cotización ${q.folio}`);
 

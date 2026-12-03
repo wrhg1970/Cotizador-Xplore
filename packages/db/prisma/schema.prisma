@@ -381,6 +381,9 @@ model QuoteVersion {
   flight               Json?
   /// WeTravel trip linked to the proposal (contracts WeTravelTripLink): the school sees "Ver itinerario completo".
   wetravelTrip         Json?               @map("wetravel_trip")
+  /// Concepts the request's commercial team changed (contracts TeamEdit[]): orange on the sheet until
+  /// the quoter accepts them or the version is approved (Will, 2026-12-03).
+  teamEdits            Json?               @map("team_edits")
   /// Optimistic concurrency token for edits.
   rowVersion           Int                 @default(1) @map("row_version")
   /// Will (2026-12-01): once approved, whoever requested the quote accepts it before it goes to the school.

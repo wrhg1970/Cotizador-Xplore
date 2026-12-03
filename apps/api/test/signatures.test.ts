@@ -111,19 +111,20 @@ describe('authorization signatures', () => {
     const s = (await act(c.quoter!, v.id, 'submit', { rowVersion: v.rowVersion }).expect(201)).body as V;
     await act(c.quoter!, v.id, 'correct', { rowVersion: s.rowVersion }).expect(403); // not an approver
     const k = (await act(c.ana!, v.id, 'correct', { rowVersion: s.rowVersion }).expect(201)).body as V;
-    expect(k.status).toBe('RETURNED');
+    expect(k).toMatchObject({ number: 2, status: 'RETURNED' });
+    expect((await prisma.quoteVersion.findUniqueOrThrow({ where: { id: v.id } })).status).toBe('SUPERSEDED');
     const patch = (cookie: string, rowVersion: number) =>
       api()
-        .patch(`/api/v1/quotes/${v.id}`)
+        .patch(`/api/v1/quotes/${k.id}`)
         .set('Cookie', cookie)
         .send({ targetMarginRate: '0.2', rowVersion });
     await patch(c.luis!, k.rowVersion).expect(403); // only the approver correcting it
     const e = (await patch(c.ana!, k.rowVersion).expect(200)).body as V;
-    const sent = (await act(c.ana!, v.id, 'submit', { rowVersion: e.rowVersion }).expect(201)).body as V;
+    const sent = (await act(c.ana!, k.id, 'submit', { rowVersion: e.rowVersion }).expect(201)).body as V;
     expect(sent.status).toBe('IN_REVIEW');
     expect(sent.reviews.at(-1)).toMatchObject({ comment: 'Firma de quien la preparó' });
-    await act(c.ana!, v.id, 'approve', { rowVersion: sent.rowVersion }).expect(403);
-    const a = (await act(c.luis!, v.id, 'approve', { rowVersion: sent.rowVersion }).expect(201)).body as V;
+    await act(c.ana!, k.id, 'approve', { rowVersion: sent.rowVersion }).expect(403);
+    const a = (await act(c.luis!, k.id, 'approve', { rowVersion: sent.rowVersion }).expect(201)).body as V;
     expect(a.status).toBe('APPROVED');
     expect(
       await prisma.auditLog.count({ where: { action: 'quote.correction_started', entityId: v.id } }),
@@ -135,24 +136,58 @@ describe('authorization signatures', () => {
     const s = (await act(c.quoter!, v.id, 'submit', { rowVersion: v.rowVersion }).expect(201)).body as V;
     const k = (await act(c.ana!, v.id, 'correct', { rowVersion: s.rowVersion }).expect(201)).body as V;
     const back = (
-      await act(c.ana!, v.id, 'return', {
+      await act(c.ana!, k.id, 'return', {
         rowVersion: k.rowVersion,
         comment: 'Ajusté hotel; revisa transporte',
       }).expect(201)
     ).body as V;
     expect(back.status).toBe('RETURNED');
     await api()
-      .patch(`/api/v1/quotes/${v.id}`)
+      .patch(`/api/v1/quotes/${k.id}`)
       .set('Cookie', c.ana!)
       .send({ targetMarginRate: '0.2', rowVersion: back.rowVersion })
       .expect(403);
-    const s2 = (await act(c.quoter!, v.id, 'submit', { rowVersion: back.rowVersion }).expect(201)).body as V;
+    const s2 = (await act(c.quoter!, k.id, 'submit', { rowVersion: back.rowVersion }).expect(201)).body as V;
     // Ana corrected it, so her signature alone is not enough.
-    const first = (await act(c.ana!, v.id, 'approve', { rowVersion: s2.rowVersion }).expect(201)).body as V;
+    const first = (await act(c.ana!, k.id, 'approve', { rowVersion: s2.rowVersion }).expect(201)).body as V;
     expect(first.status).toBe('IN_REVIEW');
     expect(
-      (await act(c.luis!, v.id, 'approve', { rowVersion: first.rowVersion }).expect(201)).body.status,
+      (await act(c.luis!, k.id, 'approve', { rowVersion: first.rowVersion }).expect(201)).body.status,
     ).toBe('APPROVED');
+  });
+
+  it('returning a version freezes it and opens the next one for the quoter with the reason', async () => {
+    const v = await ready('quoter');
+    const s = (await act(c.quoter!, v.id, 'submit', { rowVersion: v.rowVersion }).expect(201)).body as V;
+    await act(c.quoter!, v.id, 'return', { rowVersion: s.rowVersion, comment: 'x' }).expect(403);
+    const next = (
+      await act(c.ana!, v.id, 'return', { rowVersion: s.rowVersion, comment: 'Bajar hotel' }).expect(201)
+    ).body as V;
+    expect(next).toMatchObject({ number: 2, status: 'RETURNED' });
+    expect(next.reviews.at(-1)).toMatchObject({ comment: 'Bajar hotel' });
+    const old = await prisma.quoteVersion.findUniqueOrThrow({
+      where: { id: v.id },
+      include: { reviews: { orderBy: { createdAt: 'asc' } } },
+    });
+    expect(old.status).toBe('SUPERSEDED');
+    expect(old.reviews.at(-1)).toMatchObject({ decision: 'RETURNED', comment: 'Bajar hotel' });
+    await act(c.ana!, v.id, 'return', { rowVersion: s.rowVersion, comment: 'otra vez' }).expect(403); // frozen
+    await api()
+      .patch(`/api/v1/quotes/${v.id}`)
+      .set('Cookie', c.quoter!)
+      .send({ targetMarginRate: '0.2', rowVersion: old.rowVersion })
+      .expect(403); // frozen
+    const e = (
+      await api()
+        .patch(`/api/v1/quotes/${next.id}`)
+        .set('Cookie', c.quoter!)
+        .send({ targetMarginRate: '0.2', rowVersion: next.rowVersion })
+        .expect(200)
+    ).body as V;
+    const s2 = (await act(c.quoter!, next.id, 'submit', { rowVersion: e.rowVersion }).expect(201)).body as V;
+    // Returning it didn't make Ana its preparer: her signature alone approves it.
+    const a = (await act(c.ana!, next.id, 'approve', { rowVersion: s2.rowVersion }).expect(201)).body as V;
+    expect(a.status).toBe('APPROVED');
   });
 
   it('correcting an approved version freezes it and opens a new version for the approver', async () => {
@@ -161,7 +196,7 @@ describe('authorization signatures', () => {
     const a = (await act(c.ana!, v.id, 'approve', { rowVersion: s.rowVersion }).expect(201)).body as V;
     await act(c.quoter!, v.id, 'correct', { rowVersion: a.rowVersion }).expect(403);
     const next = (await act(c.luis!, v.id, 'correct', { rowVersion: a.rowVersion }).expect(201)).body as V;
-    expect(next).toMatchObject({ number: 2, status: 'DRAFT' });
+    expect(next).toMatchObject({ number: 2, status: 'RETURNED' });
     expect((await prisma.quoteVersion.findUniqueOrThrow({ where: { id: v.id } })).status).toBe('SUPERSEDED');
     await api()
       .patch(`/api/v1/quotes/${v.id}`)
@@ -216,7 +251,7 @@ describe('authorization signatures', () => {
     const v = await ready('quoter');
     const s = (await act(c.quoter!, v.id, 'submit', { rowVersion: v.rowVersion }).expect(201)).body as V;
     const k = (await act(c.superAdmin!, v.id, 'correct', { rowVersion: s.rowVersion }).expect(201)).body as V;
-    const a = (await act(c.superAdmin!, v.id, 'submit', { rowVersion: k.rowVersion }).expect(201)).body as V;
+    const a = (await act(c.superAdmin!, k.id, 'submit', { rowVersion: k.rowVersion }).expect(201)).body as V;
     expect(a.status).toBe('APPROVED');
   });
 });

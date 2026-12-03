@@ -140,11 +140,14 @@ describe('dashboard "Mi trabajo" (Sprint C)', () => {
     });
 
     const inReview = await prisma.quoteVersion.findUniqueOrThrow({ where: { id: ready.id } });
-    await api()
-      .post(`/api/v1/quotes/${ready.id}/return`)
-      .set('Cookie', c.approver)
-      .send({ rowVersion: inReview.rowVersion, comment: 'Falta el seguro' })
-      .expect(201);
+    // Devolver freezes it and opens the next version (Will, 2026-12-03).
+    ready.id = (
+      await api()
+        .post(`/api/v1/quotes/${ready.id}/return`)
+        .set('Cookie', c.approver)
+        .send({ rowVersion: inReview.rowVersion, comment: 'Falta el seguro' })
+        .expect(201)
+    ).body.id;
     expect(await kinds(c.quoter, id)).toEqual(['FIX_QUOTE']);
     expect(await kinds(c.approver, id)).toEqual([]);
 
