@@ -68,7 +68,9 @@ class FakeWeTravel implements WeTravel {
       checkoutUrl: `https://www.wetravel.com/checkout_embed?uuid=${id}`,
     };
   }
+  failUploads = false;
   async uploadImage(file: { fileName: string }) {
+    if (this.failUploads) throw new WeTravelError(403, 'WeTravel respondió 403 al subir una foto');
     this.uploads.push(file.fileName);
     return `https://cdn.filestackcontent.com/h-${this.uploads.length}`;
   }
@@ -301,6 +303,35 @@ describe('WeTravel trip from the authorized quote', () => {
     expect(wt.trips.at(-1)!.body.max_people).toBe(12);
     const after = await prisma.travelRequest.findUniqueOrThrow({ where: { id: r.id } });
     expect(after).toMatchObject({ wetravelTripUuid: saved.wetravelTripUuid, wetravelTripVersionId: v2.id });
+  });
+
+  it('creates the trip without photos when WeTravel refuses them, and says so', async () => {
+    const r = await wonRequest('APPROVED');
+    const photo = await prisma.requestAttachment.create({
+      data: {
+        requestId: r.id,
+        fileName: 'milan.jpg',
+        mimeType: 'image/jpeg',
+        size: 3,
+        content: Buffer.from([1, 2, 3]),
+        uploadedById: ids.quoter!,
+      },
+    });
+    await prisma.quoteVersion.update({ where: { id: r.version }, data: { photoIds: [photo.id] } });
+    wt.failUploads = true;
+    try {
+      const res = await trip(c.approver, r.version).expect(201);
+      expect(res.body.warning).toContain('403');
+      expect(res.body.warning).toContain('sin fotos');
+      expect(wt.trips.at(-1)!.body.images).toEqual([]);
+    } finally {
+      wt.failUploads = false;
+    }
+    const ok = await wonRequest('APPROVED');
+    await prisma.quoteVersion.update({ where: { id: ok.version }, data: { photoIds: [photo.id] } });
+    // A photo of another request is never sent.
+    expect((await trip(c.approver, ok.version).expect(201)).body.warning).toBeNull();
+    expect(wt.trips.at(-1)!.body.images).toEqual([]);
   });
 
   it('refuses drafts and keeps nothing when WeTravel says no', async () => {

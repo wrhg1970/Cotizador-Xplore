@@ -1852,14 +1852,23 @@ export class QuotesController {
         })
       : [];
     let trip;
+    let warning: string | null = null;
     try {
       const photoUrls: string[] = [];
       for (const id of photoIds) {
         const a = photos.find((x) => x.id === id);
-        if (a)
+        if (!a) continue;
+        try {
           photoUrls.push(
             await wt.uploadImage({ bytes: a.content, mimeType: a.mimeType, fileName: a.fileName }),
           );
+        } catch (e) {
+          if (!(e instanceof WeTravelError)) throw e;
+          // Will (2026-12-03): WeTravel refused a photo (403); the trip still goes, without photos, and says so.
+          photoUrls.length = 0;
+          warning = `${e.message}. El viaje se ${r.wetravelTripUuid ? 'actualizó' : 'creó'} sin fotos; agrégalas en WeTravel.`;
+          break;
+        }
       }
       trip = await wt.saveTrip(tripBody({ ...source, photoUrls }), r.wetravelTripUuid ?? undefined);
     } catch (e) {
@@ -1888,7 +1897,7 @@ export class QuotesController {
         correlationId: req.correlationId,
         diff: { versionId: v.id, wetravelTripUuid: trip.uuid },
       });
-      return { wetravelTripUrl: trip.url, wetravelTripVersionId: v.id };
+      return { wetravelTripUrl: trip.url, wetravelTripVersionId: v.id, warning };
     });
   }
 
