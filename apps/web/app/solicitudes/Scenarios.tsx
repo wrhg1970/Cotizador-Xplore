@@ -14,6 +14,8 @@ import {
   type ScenarioDto,
   SHEET_BLOCKS,
 } from '../lib/types';
+import { ScenarioLog } from './ScenarioLog';
+import type { TimelineData } from '../cotizaciones/[id]/Timeline';
 
 /** US-029/030/047: scenarios side by side, with create and duplicate for whoever quotes. */
 export function Scenarios({
@@ -21,11 +23,15 @@ export function Scenarios({
   officeId,
   canWork,
   wonVersionId,
+  timeline,
+  onCommented,
 }: {
   requestId: string;
   officeId: string;
   canWork: boolean;
   wonVersionId?: string | null;
+  timeline: TimelineData | null;
+  onCommented: () => Promise<void>;
 }) {
   const [items, setItems] = useState<ScenarioDto[] | null>(null);
   const [templates, setTemplates] = useState<QuoteTemplateDto[]>([]);
@@ -147,13 +153,16 @@ export function Scenarios({
       )}
       {items?.length === 0 && <p className="muted">Aún no hay escenarios.</p>}
       {!!items?.length && (
-        <Comparison
-          items={items}
-          pickedId={picked?.id}
-          wonVersionId={wonVersionId}
-          canWork={canWork}
-          duplicate={duplicate}
-        />
+        <div className="esc-split">
+          <Comparison
+            items={items}
+            pickedId={picked?.id}
+            wonVersionId={wonVersionId}
+            canWork={canWork}
+            duplicate={duplicate}
+          />
+          <ScenarioLog requestId={requestId} items={items} data={timeline} onCommented={onCommented} />
+        </div>
       )}
     </section>
   );

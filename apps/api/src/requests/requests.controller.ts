@@ -646,6 +646,8 @@ export class RequestsController {
       events: events.map((e) => ({
         id: e.id,
         action: e.action,
+        // Lets the Escenarios tab filter the log by scenario (its versions' ids).
+        entityId: e.entityId,
         actor: e.actorUserId ? (actors.get(e.actorUserId) ?? null) : null,
         at: e.createdAt.toISOString(),
         detail: e.diff,
