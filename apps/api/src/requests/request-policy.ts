@@ -58,6 +58,10 @@ export const canWorkQuotes = (u: AuthUser, r: RequestRef): boolean =>
   canDo(u, r.officeId, 'canEdit') &&
   (r.assigneeId === u.id || isOfficeAdmin(u, r));
 
+/** Will (2026-12-03): the request's commercial executive and support people also edit the quote's sheet. */
+export const canEditQuoteAsTeam = (u: AuthUser, r: RequestRef, onTeam: boolean): boolean =>
+  onTeam && active(r) && r.status === 'QUOTING' && isMember(u, r) && canDo(u, r.officeId, 'canEdit');
+
 /** Archive / unarchive / purge: the "Borrar" permission of the role matrix, in any status (Will, 2026-11-05). */
 export const canArchive = (u: AuthUser, r: RequestRef): boolean =>
   isMember(u, r) && canDo(u, r.officeId, 'canDelete');
