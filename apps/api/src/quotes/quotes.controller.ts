@@ -1064,7 +1064,8 @@ export class QuotesController {
       });
       if (!v) throw new NotFoundException('Cotización no encontrada');
       const r = await this.request(tx, v.scenario.requestId, user);
-      const quoter = canWorkQuotes(user, r) || this.correcting(user, r, v);
+      const correcting = this.correcting(user, r, v);
+      const quoter = canWorkQuotes(user, r) || correcting;
       const team =
         !quoter &&
         canEditQuoteAsTeam(
@@ -1095,12 +1096,13 @@ export class QuotesController {
         });
       const previousEdits = TeamEdit.array().parse(v.teamEdits ?? []);
       const teamEdits =
-        lines && (team || previousEdits.length)
+        lines && (team || correcting || previousEdits.length)
           ? trackTeamEdits(
               previousEdits,
               v.lines.map((l) => ({ ...l, quantity: l.quantity.toFixed(), unitCost: l.unitCost.toFixed() })),
               lines,
-              team ? { id: user.id, name: user.name } : null,
+              // The approver's corrections go orange too (Will, 2026-12-03).
+              team || correcting ? { id: user.id, name: user.name } : null,
               new Date().toISOString(),
             )
           : undefined;

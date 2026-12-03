@@ -168,4 +168,21 @@ describe('commercial team edits', () => {
     expect(approved.body.status).toBe('APPROVED');
     expect(approved.body.teamEdits).toEqual([]);
   });
+
+  it('the approver correcting it is marked too', async () => {
+    const approved = (await api().get(`/api/v1/quotes/${quote.id}`).set('Cookie', c.approver).expect(200))
+      .body;
+    const next = (
+      await api()
+        .post(`/api/v1/quotes/${quote.id}/correct`)
+        .set('Cookie', c.approver)
+        .send({ rowVersion: approved.rowVersion })
+        .expect(201)
+    ).body as Quote;
+    const [curso, otro] = next.lines.map(strip);
+    const res = await patch(c.approver, next, [{ ...curso!, unitCost: '1100' }, otro!]).expect(200);
+    expect(res.body.teamEdits).toEqual([
+      expect.objectContaining({ kind: 'CHANGED', from: { unitCost: '1120' }, byId: ids.approver }),
+    ]);
+  });
 });
