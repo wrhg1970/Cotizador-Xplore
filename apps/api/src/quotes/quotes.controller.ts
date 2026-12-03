@@ -18,7 +18,7 @@ import {
   Res,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import {
   CreateScenario,
@@ -33,6 +33,7 @@ import {
   RevokeApproval,
   ReviewQuote,
   SendQuote,
+  TeamEdit,
   UpdateQuote,
 } from '@ee/contracts';
 import {
@@ -70,7 +71,14 @@ import { ENV, type Env } from '../env.js';
 import { hash as tokenHash } from './share.controller.js';
 import { PRISMA } from '../prisma.service.js';
 import { approvalLimitMxn, canExportInternalXlsx, hasOfficeRole, isPlatformAdmin } from '../auth/authz.js';
-import { canView, canViewQuotes, canWorkQuotes, type RequestRef } from '../requests/request-policy.js';
+import {
+  canEditQuoteAsTeam,
+  canView,
+  canViewQuotes,
+  canWorkQuotes,
+  type RequestRef,
+} from '../requests/request-policy.js';
+import { trackTeamEdits } from './team-edits.js';
 import { ZodPipe } from '../zod.pipe.js';
 import { quoteWorkbook } from './quote-xlsx.js';
 import { compareVersions } from './compare.js';
@@ -493,6 +501,8 @@ export function snapshotHash(v: FullVersion) {
     freePlaces: _fp,
     // Engine mode, already reflected in totals; kept out so older approvals keep their hash.
     freeCourseByRatio: _fc,
+    // Review marks, not part of what gets signed.
+    teamEdits: _te,
     lines,
     ...rest
   } = toDto(v);
@@ -562,6 +572,7 @@ export function toDto(v: FullVersion) {
     links: v.links ? ProposalLink.array().parse(v.links) : [],
     showVolumePrices: v.showVolumePrices,
     flight,
+    teamEdits: TeamEdit.array().parse(v.teamEdits ?? []),
     paymentSchedule: pay.payments,
     freePlaces: v.studentsPerFreePlace ? freePlaces(v.participants, v.studentsPerFreePlace) : null,
     lines: v.lines.map((l) => ({
@@ -1044,16 +1055,55 @@ export class QuotesController {
     return this.prisma.$transaction(async (tx) => {
       const v = await tx.quoteVersion.findUnique({
         where: { id },
-        include: { scenario: true, fxRates: true, reviews: { orderBy: { createdAt: 'asc' } } },
+        include: {
+          scenario: true,
+          fxRates: true,
+          lines: { orderBy: { position: 'asc' } },
+          reviews: { orderBy: { createdAt: 'asc' } },
+        },
       });
       if (!v) throw new NotFoundException('Cotización no encontrada');
-      this.assertEditor(user, await this.request(tx, v.scenario.requestId, user), v);
+      const r = await this.request(tx, v.scenario.requestId, user);
+      const quoter = canWorkQuotes(user, r) || this.correcting(user, r, v);
+      const team =
+        !quoter &&
+        canEditQuoteAsTeam(
+          user,
+          r,
+          !!(await tx.requestMember.count({ where: { requestId: r.id, userId: user.id } })),
+        );
+      if (!team) this.assertEditor(user, r, v);
       await assertScenarioOpen(tx, v.scenario.requestId, v.scenarioId);
       if (!(EDITABLE as readonly string[]).includes(v.status))
         throw new ForbiddenException('Solo se editan versiones en borrador o devueltas');
       if (v.rowVersion !== body.rowVersion) throw conflict();
 
-      const { lines, fxRates, rowVersion, validUntil, ...fields } = body;
+      const { lines: input, fxRates, rowVersion, validUntil, ...fields } = body;
+      // Chaperones' seguro/kit/transfer always follow the student's (shared engine rule).
+      // A saved line keeps its id (once), so the team's marks stay on it; anything else is new.
+      const savedIds = new Set(v.lines.map((l) => l.id));
+      const lines =
+        input &&
+        syncChaperoneLines(input).map(({ id: lineId, ...l }) => {
+          const keep = lineId && savedIds.delete(lineId);
+          return {
+            ...l,
+            id: keep ? lineId : randomUUID(),
+            quantity: new Prisma.Decimal(l.quantity).toFixed(),
+            unitCost: new Prisma.Decimal(l.unitCost).toFixed(),
+          };
+        });
+      const previousEdits = TeamEdit.array().parse(v.teamEdits ?? []);
+      const teamEdits =
+        lines && (team || previousEdits.length)
+          ? trackTeamEdits(
+              previousEdits,
+              v.lines.map((l) => ({ ...l, quantity: l.quantity.toFixed(), unitCost: l.unitCost.toFixed() })),
+              lines,
+              team ? { id: user.id, name: user.name } : null,
+              new Date().toISOString(),
+            )
+          : undefined;
       const saleCurrency = fields.saleCurrency ?? v.saleCurrency;
       // Stored rates point at the old sale currency; silently re-labelling them would misprice.
       if (saleCurrency !== v.saleCurrency && !fxRates && v.fxRates.length)
@@ -1119,6 +1169,7 @@ export class QuotesController {
           ...(flight !== undefined ? { flight: json(flight) } : {}),
           ...(wetravelTrip !== undefined ? { wetravelTrip: json(wetravelTrip) } : {}),
           ...(links !== undefined ? { links: links.length ? json(links) : Prisma.DbNull } : {}),
+          ...(teamEdits ? { teamEdits: teamEdits.length ? json(teamEdits) : Prisma.DbNull } : {}),
           rowVersion: { increment: 1 },
           // Editing (e.g. after being returned) moves the version to the current gratuities rule.
           freeCourseByRatio: true,
@@ -1128,8 +1179,7 @@ export class QuotesController {
       if (lines) {
         await tx.quoteLine.deleteMany({ where: { versionId: id } });
         await tx.quoteLine.createMany({
-          // Chaperones' seguro/kit/transfer always follow the student's (shared engine rule).
-          data: syncChaperoneLines(lines).map((l, position) => ({
+          data: lines.map((l, position) => ({
             ...l,
             versionId: id,
             position,
@@ -1162,6 +1212,7 @@ export class QuotesController {
         diff: {
           fields: Object.keys(fields).concat(validUntil !== undefined ? ['validUntil'] : []),
           ...(lines ? { lines: lines.length } : {}),
+          ...(team ? { by: 'commercial-team' } : {}),
           ...(fxRates
             ? { fxRates: fxRates.map((f) => ({ from: f.fromCurrency, rate: f.rate, source: f.source })) }
             : {}),
@@ -1337,6 +1388,27 @@ export class QuotesController {
    * He edits until he signs and sends it ("Firmar y enviar") or returns it to the quoter; having
    * corrected it, his signature then needs a second approver's.
    */
+  /** The quoter accepts the commercial team's changes: the orange marks go away, the values stay. */
+  @Post('quotes/:id/accept-team-edits')
+  async acceptTeamEdits(@CurrentUser() user: AuthUser, @Req() req: Request, @Param('id', uuid) id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const v = await tx.quoteVersion.findUnique({ where: { id }, include: full });
+      if (!v) throw new NotFoundException('Cotización no encontrada');
+      this.assertEditor(user, await this.request(tx, v.scenario.requestId, user), v);
+      // Marks only, not content: the row version stays so an open sheet can still save.
+      await tx.quoteVersion.update({ where: { id }, data: { teamEdits: Prisma.DbNull } });
+      await audit(tx, {
+        actorUserId: user.id,
+        action: 'quote.team_edits.accepted',
+        entityType: 'QuoteVersion',
+        entityId: id,
+        correlationId: req.correlationId,
+        diff: { accepted: TeamEdit.array().parse(v.teamEdits ?? []).length },
+      });
+      return toDto(await tx.quoteVersion.findUniqueOrThrow({ where: { id }, include: full }));
+    });
+  }
+
   @Post('quotes/:id/correct')
   async correct(
     @CurrentUser() user: AuthUser,
@@ -1863,6 +1935,7 @@ export class QuotesController {
         data: {
           status: next.status,
           rowVersion: { increment: 1 },
+          ...(next.status === 'APPROVED' ? { teamEdits: Prisma.DbNull } : {}),
           ...(accepted === undefined
             ? {}
             : accepted

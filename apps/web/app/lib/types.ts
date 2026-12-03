@@ -6,6 +6,7 @@ import type {
   QuoteVersionStatus,
   RequestStatus,
   RoleName,
+  TeamEdit,
   TripSpecs,
 } from '@ee/contracts';
 
@@ -267,6 +268,8 @@ export interface QuoteDto {
   showVolumePrices: boolean;
   /** Plane ticket ("Avión"), in its own currency; finalPrice is per student and skips the % comisión. */
   flight: FlightDto | null;
+  /** Commercial team's changes, orange on the sheet until accepted (Will, 2026-12-03). */
+  teamEdits: TeamEdit[];
   /** Per student, computed from the rounded price; null without a plan or totals. */
   paymentSchedule: PaymentDto[] | null;
   freePlaces: number | null;

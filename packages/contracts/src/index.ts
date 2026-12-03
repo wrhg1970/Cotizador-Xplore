@@ -340,6 +340,25 @@ export const QuoteLineInput = z.strictObject({
 });
 export type QuoteLineInput = z.infer<typeof QuoteLineInput>;
 
+/**
+ * A concept the request's commercial team changed, added or removed (Will, 2026-12-03): shown in
+ * orange with the value before, until the quoter accepts it or the scenario is approved.
+ */
+export const TeamEdit = z.object({
+  kind: z.enum(['ADDED', 'CHANGED', 'REMOVED']),
+  /** null once the line is gone (REMOVED). */
+  lineId: z.uuid().nullable(),
+  description: z.string(),
+  /** Values before the team's edit, only for the fields that still differ. */
+  from: z
+    .object({ description: z.string(), quantity: z.string(), unitCost: z.string(), currency: z.string() })
+    .partial(),
+  byId: z.uuid(),
+  byName: z.string(),
+  at: z.string(),
+});
+export type TeamEdit = z.infer<typeof TeamEdit>;
+
 /** Units of the sale currency per 1 `fromCurrency`, frozen with its date and source (FORMULAS.md §11). */
 export const FxRateInput = z.strictObject({
   fromCurrency: CurrencyCode,
@@ -532,7 +551,11 @@ export const UpdateQuote = z
       .optional(),
     validUntil: IsoDate.nullable().optional(),
     assumptions: OptionalText(4000).nullable(),
-    lines: z.array(QuoteLineInput).max(500).optional(),
+    /** `id` of a saved line keeps it the same line, so the team's marks follow it. */
+    lines: z
+      .array(QuoteLineInput.extend({ id: z.uuid().optional() }))
+      .max(500)
+      .optional(),
     fxRates: z.array(FxRateInput).max(10).optional(),
     paymentPlan: PaymentPlanInput.nullable().optional(),
     /** null removes the plane ticket. */

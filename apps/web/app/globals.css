@@ -4497,3 +4497,58 @@ article.proposal .pv-footer {
     overflow: hidden;
   }
 }
+
+/* Commercial team's changes on the quote sheet (Will, 2026-12-03): orange until the quoter accepts them. */
+.team-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: #fff1e6;
+  border-left: 3px solid #ec6206;
+  border-radius: 6px;
+}
+.team-banner .grow {
+  flex: 1;
+}
+.team-banner details {
+  position: relative;
+}
+.team-banner details table {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  min-width: 420px;
+  margin-top: 4px;
+  font-size: 12px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+  border-radius: 6px;
+}
+.editor .team-edit {
+  background: #fff1e6;
+  box-shadow: inset 0 0 0 1px #ec6206;
+}
+.team-row td:first-child {
+  box-shadow: inset 3px 0 0 #ec6206;
+}
+.team-tag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  font-size: 10px;
+  color: #fff;
+  background: #ec6206;
+  border-radius: 8px;
+}
+.team-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  vertical-align: middle;
+  background: #ec6206;
+  border-radius: 50%;
+}
