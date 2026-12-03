@@ -4497,3 +4497,81 @@ article.proposal .pv-footer {
     overflow: hidden;
   }
 }
+
+/* Escenarios: compact log beside the comparison (Will, 2026-12-03, option A). */
+.esc-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.esc-split > .cmp {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.esc-log {
+  flex: 1 1 320px;
+  max-width: 560px;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+}
+.esc-log h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.esc-log-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.esc-log-chips button {
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.esc-log-chips button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ink-text);
+  border-color: var(--ink);
+}
+.esc-log ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.esc-log li {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px solid var(--subtle);
+}
+.esc-log li p {
+  margin: 1px 0;
+  white-space: pre-wrap;
+}
+.esc-log-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0 5px;
+  background: var(--subtle);
+  color: var(--ink);
+}
+.esc-log-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.esc-log-form input {
+  flex: 1;
+}
+.esc-log-actor {
+  display: block;
+}

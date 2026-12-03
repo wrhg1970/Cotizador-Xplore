@@ -6,6 +6,7 @@ export interface TimelineData {
   events: {
     id: string;
     action: string;
+    entityId?: string;
     actor: { id: string; name: string } | null;
     at: string;
     detail?: unknown;
@@ -66,7 +67,7 @@ const kindOf = (action: string): Kind =>
   PRICE.includes(action) ? 'price' : TRANSITION[action] || action === 'request.created' ? 'state' : 'notes';
 
 /** What changed, in words, from the event's audit detail (which never carries costs). */
-function describe(detail: unknown): string {
+export function describe(detail: unknown): string {
   if (!detail || typeof detail !== 'object') return '';
   const d = detail as Record<string, unknown>;
   const parts: string[] = [];

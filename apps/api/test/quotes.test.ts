@@ -776,8 +776,11 @@ describe('payment plan, free places and itinerary (Sprint B)', () => {
     // Quote edits show in the request timeline for those who see quotes, never for advisors.
     const tl = async (cookie: string) =>
       (await api().get(`/api/v1/requests/${requestId}/timeline`).set('Cookie', cookie).expect(200)).body
-        .events as { id: string; action: string }[];
-    expect((await tl(c.quoter)).some((e) => e.action === 'quote.version.updated' && e.id)).toBe(true);
+        .events as { id: string; action: string; entityId: string }[];
+    // entityId ties the event to its scenario's version, so the Escenarios tab can filter by scenario.
+    expect(
+      (await tl(c.quoter)).some((e) => e.action === 'quote.version.updated' && e.id && e.entityId === v.id),
+    ).toBe(true);
     expect((await tl(c.advisor)).some((e) => e.action === 'quote.version.updated')).toBe(false);
   });
 

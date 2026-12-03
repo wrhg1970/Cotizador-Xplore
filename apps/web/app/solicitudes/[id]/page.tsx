@@ -20,13 +20,10 @@ import { RequestFiles } from '../RequestFiles';
 import { RequestTeam } from '../RequestTeam';
 import { WeTravelPayments } from '../WeTravelPayments';
 import { Scenarios } from '../Scenarios';
+import type { TimelineData } from '../../cotizaciones/[id]/Timeline';
 import { ApprovedQuote } from '../ApprovedQuote';
 import { archiveRequest, purgeRequest, unarchiveRequest } from '../archive';
 
-interface Timeline {
-  events: { action: string; actor: { id: string; name: string } | null; at: string }[];
-  comments: { id: string; body: string; author: { id: string; name: string }; createdAt: string }[];
-}
 type Tab = 'escenarios' | 'datos' | 'equipo' | 'documentos' | 'bitacora';
 /** Old in-page anchors (#escenarios, #archivos…) keep working by opening the tab that holds them. */
 const HASH_TAB: Record<string, Tab> = {
@@ -63,7 +60,7 @@ export default function RequestDetailPage() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
   const [r, setR] = useState<TravelRequestDto | null>(null);
-  const [tl, setTl] = useState<Timeline | null>(null);
+  const [tl, setTl] = useState<TimelineData | null>(null);
   const [quoters, setQuoters] = useState<Quoter[]>([]);
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +83,7 @@ export default function RequestDetailPage() {
     try {
       const [req, timeline] = await Promise.all([
         api<TravelRequestDto>(`/requests/${id}`),
-        api<Timeline>(`/requests/${id}/timeline`),
+        api<TimelineData>(`/requests/${id}/timeline`),
       ]);
       setR(req);
       setTl(timeline);
@@ -517,6 +514,8 @@ export default function RequestDetailPage() {
               requestId={r.id}
               officeId={r.office.id}
               wonVersionId={r.wonVersionId}
+              timeline={tl}
+              onCommented={reload}
               canWork={
                 r.status === 'QUOTING' &&
                 can(me, r.office.id, 'canEdit') &&
