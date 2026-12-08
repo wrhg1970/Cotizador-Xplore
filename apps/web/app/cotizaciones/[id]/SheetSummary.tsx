@@ -171,7 +171,7 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
               <tbody>
                 <tr>
                   <th colSpan={2}>
-                    ✈ Avión{' '}
+                    Avión{' '}
                     <span className="muted">
                       {f.supplier && `· ${f.supplier} `}
                       {fa
@@ -263,7 +263,7 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
                   {mxn(course) && <span>≈ {n(mxn(course)!)} MXN</span>}
                 </div>
                 <div>
-                  <small>✈ Avión{fa ? '' : ' (aparte)'}</small>
+                  <small>Avión{fa ? '' : ' (aparte)'}</small>
                   <strong>
                     {fa
                       ? `${n(fa.pricePerParticipant)} ${cur}`

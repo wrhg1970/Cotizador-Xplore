@@ -1,5 +1,6 @@
 'use client';
 
+import { LineIcon } from '../../LineIcon';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { isPicked, QUOTE_STATUS_LABEL, type ScenarioDto } from '../../lib/types';
@@ -94,7 +95,9 @@ export function ScenarioBar({
             return (
               <span key={s.id} className="sb-tab locked" title={`${s.name}: bloqueado, ya hay uno aprobado`}>
                 {letter}
-                <span className="nm">🔒 {s.name}</span>
+                <span className="nm">
+                  <LineIcon name="lock" size={12} /> {s.name}
+                </span>
                 {rest}
               </span>
             );
@@ -121,7 +124,7 @@ export function ScenarioBar({
                     setEditing(s.id);
                   }}
                 >
-                  ✎
+                  <LineIcon name="pencil" size={12} />
                 </button>
               )}
             </Link>

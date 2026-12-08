@@ -1,5 +1,6 @@
 'use client';
 
+import { LineIcon } from '../LineIcon';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
@@ -356,7 +357,9 @@ function Comparison({
                       </div>
                     )}
                     {locked ? (
-                      <div className="cmp-lock">🔒 Bloqueado: ya hay uno aprobado</div>
+                      <div className="cmp-lock">
+                        <LineIcon name="lock" size={12} /> Bloqueado: ya hay uno aprobado
+                      </div>
                     ) : (
                       <div className="cmp-acts">
                         <Link href={`/cotizaciones/${v.id}`} className="button secondary">

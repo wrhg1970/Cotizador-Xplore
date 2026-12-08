@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LineIcon } from '../../LineIcon';
 import { api, errorText } from '../../lib/api';
 import { thousands } from '../../lib/format';
 import { MAX_BYTES, toBase64 } from './SheetImport';
@@ -372,7 +373,7 @@ function LinksEditor({ draft, set }: { draft: QuoteDto; set: (patch: Partial<Quo
         const isNew = i === links.length;
         return (
           <div className="row link-row" key={i}>
-            <span aria-hidden>{l.url ? (isYouTube(l.url) ? '▶️' : '🌐') : ''}</span>
+            {l.url && <LineIcon name={isYouTube(l.url) ? 'play' : 'globe'} />}
             <input
               aria-label={`Título de la liga ${i + 1}`}
               placeholder="Título (opcional)"
@@ -422,7 +423,7 @@ const isHttps = (u: string) => /^https:\/\/\S+\.\S+/.test(u.trim());
 type Found = { url: string; info: PageInfo; pick: Set<string>; photos: string[] };
 
 /**
- * "✨ Leer liga" (Will, 2026-12-01): one page proposes photos, Incluye, No incluye, párrafo and
+ * "Leer liga" (Will, 2026-12-01): one page proposes photos, Incluye, No incluye, párrafo and
  * itinerary at once; nothing is added without the user's click and everything stays editable.
  */
 function LinkReader({
@@ -537,7 +538,7 @@ function LinkReader({
           if (isHttps(url) && !isYouTube(url)) void read();
         }}
       >
-        <span aria-hidden>🔗</span>
+        <LineIcon name="link" />
         <input
           type="url"
           aria-label="Liga para leer"
@@ -551,7 +552,7 @@ function LinkReader({
           disabled={!isHttps(url) || isYouTube(url) || busy !== null}
           title={isYouTube(url) ? 'Un video de YouTube no tiene texto que leer' : undefined}
         >
-          {busy === 'read' ? 'Leyendo…' : '✨ Leer liga'}
+          {busy === 'read' ? 'Leyendo…' : 'Leer liga'}
         </button>
       </form>
       {found && (

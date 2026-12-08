@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { api, isPublicPath } from './lib/api';
 import type { Me } from './lib/types';
 import { BrandColors, Logo } from './Logo';
+import { LineIcon, type LineIconName } from './LineIcon';
 import { brandName, useBrand } from './lib/useBrand';
 import { isSystemAdmin, useMe } from './lib/useMe';
 import { SimulatePicker, SimulationBar } from './SimulateUser';
@@ -20,6 +21,7 @@ const CONFIG_PATHS = ['/usuarios', '/plantillas', '/rubros', '/incluye', '/admin
 interface Item {
   label: string;
   href: string;
+  icon: LineIconName;
   /** Hidden unless the person holds one of these roles; the API enforces the same rule. */
   roles?: string[];
 }
@@ -28,29 +30,28 @@ interface Item {
 const groups = (me: Me | null): Item[][] => {
   const has = (roles: string[]) => !!me?.roles.some((r) => roles.includes(r.role));
   const settings = has(ADMINS) ? '/usuarios' : '/plantillas';
-  return [
+  const all: Item[][] = [
     [
-      { label: 'Inicio', href: '/inicio' },
-      { label: 'Mi Dashboard', href: '/mi-dashboard' },
-      { label: 'Dashboard ejecutivo', href: '/tablero', roles: LEADS },
-      { label: 'Solicitudes', href: '/solicitudes' },
-      { label: 'Cotizaciones', href: '/cotizaciones' },
-      { label: 'Aprobaciones', href: '/aprobaciones' },
-      { label: 'Propuestas enviadas', href: '/enviadas' },
-      { label: 'Propuestas vendidas', href: '/vendidas' },
-      { label: 'Reportes', href: '/reportes', roles: LEADS },
+      { label: 'Inicio', href: '/inicio', icon: 'home' },
+      { label: 'Mi Dashboard', href: '/mi-dashboard', icon: 'board' },
+      { label: 'Dashboard ejecutivo', href: '/tablero', icon: 'chart', roles: LEADS },
+      { label: 'Solicitudes', href: '/solicitudes', icon: 'inbox' },
+      { label: 'Cotizaciones', href: '/cotizaciones', icon: 'file' },
+      { label: 'Aprobaciones', href: '/aprobaciones', icon: 'check' },
+      { label: 'Propuestas enviadas', href: '/enviadas', icon: 'send' },
+      { label: 'Propuestas vendidas', href: '/vendidas', icon: 'award' },
+      { label: 'Reportes', href: '/reportes', icon: 'pie', roles: LEADS },
     ],
     [
-      { label: 'Clientes', href: '/colegios' },
-      { label: 'Proveedores', href: '/proveedores', roles: QUOTING },
+      { label: 'Clientes', href: '/colegios', icon: 'users' },
+      { label: 'Proveedores', href: '/proveedores', icon: 'truck', roles: QUOTING },
     ],
     [
-      { label: 'Configuración', href: settings, roles: QUOTING },
-      { label: 'Importar XLSX / IA', href: '/importar' },
+      { label: 'Configuración', href: settings, icon: 'gear', roles: QUOTING },
+      { label: 'Importar XLSX / IA', href: '/importar', icon: 'upload' },
     ],
-  ]
-    .map((g) => g.filter((i) => !i.roles || has(i.roles)))
-    .filter((g) => g.length);
+  ];
+  return all.map((g) => g.filter((i) => !i.roles || has(i.roles))).filter((g) => g.length);
 };
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -116,33 +117,43 @@ export function Shell({ children }: { children: ReactNode }) {
               {g.map((i) => (
                 <li key={i.label}>
                   <Link href={i.href} aria-current={current(i)}>
+                    <LineIcon name={i.icon} />
                     {i.label}
                   </Link>
                 </li>
               ))}
             </ul>
           ))}
+          {/* Estilo A (Will, 2026-12-07): avisos, ayuda y la sesión al pie del menú, sin barra superior. */}
+          <div className="side-foot">
+            {me && !me.simulatedBy && isSystemAdmin(me) && <SimulatePicker />}
+            {me && <WorkNotifier />}
+            <Link href="/guia" aria-current={pathname.startsWith('/guia') ? 'page' : undefined}>
+              <LineIcon name="help" />
+              Ayuda
+            </Link>
+            {me && (
+              <div className="me">
+                <span className="avatar" aria-hidden="true">
+                  {initials}
+                </span>
+                <span className="me-name">{me.name}</span>
+                <button
+                  type="button"
+                  className="out"
+                  onClick={logout}
+                  aria-label="Cerrar sesión"
+                  title="Cerrar sesión"
+                >
+                  <LineIcon name="out" />
+                </button>
+              </div>
+            )}
+          </div>
         </nav>
       </aside>
       <div className="content">
         {me?.simulatedBy && <SimulationBar me={me} />}
-        <header className="top">
-          <div className="user">
-            {me && !me.simulatedBy && isSystemAdmin(me) && <SimulatePicker />}
-            {me && <WorkNotifier />}
-            <Link href="/guia" aria-current={pathname.startsWith('/guia') ? 'page' : undefined}>
-              Ayuda
-            </Link>
-            <button className="secondary" onClick={logout}>
-              Cerrar sesión
-            </button>
-            {me && (
-              <span className="avatar" role="img" title={me.name} aria-label={me.name}>
-                {initials}
-              </span>
-            )}
-          </div>
-        </header>
         {me && <Welcome me={me} />}
         <main>{children}</main>
       </div>

@@ -11,13 +11,10 @@ const stageOf = (s: QuoteDto['status']) => (s === 'SENT' ? 3 : s === 'APPROVED' 
 export function QuoteHeader({
   q,
   req,
-  authStrip,
   expiredAction,
 }: {
   q: QuoteDto;
   req: TravelRequestDto | null;
-  /** Authorization state, last step and the person's buttons, kept on top. */
-  authStrip: ReactNode;
   /** Button that renews the validity; null when this person can't. */
   expiredAction: ReactNode;
 }) {
@@ -96,8 +93,6 @@ export function QuoteHeader({
           {expired && expiredAction}
         </div>
       )}
-
-      {authStrip}
     </section>
   );
 }
