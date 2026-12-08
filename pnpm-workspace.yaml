@@ -7,10 +7,11 @@ onlyBuiltDependencies:
   - esbuild
   - prisma
   - sharp
-# Security patches for transitive dependencies (pnpm audit, 2026-11-14; cross-spawn 2026-12-01).
+# Security patches for transitive dependencies (pnpm audit, 2026-11-14; cross-spawn 2026-12-01; unzipper 2026-12-08, GHSA-2756-j7rr-9464).
 overrides:
   multer: '>=2.5.0'
   uuid: '^11.1.1'
   effect: '^3.22.1'
   cross-spawn: '^7.1.2'
   ws: '^8.23.0'
+  unzipper: '^0.12.5'
