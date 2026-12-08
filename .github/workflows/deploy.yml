@@ -1,0 +1,67 @@
+name: Desplegar
+
+# Staging: solo cuando CI pasa en main. Producción: botón "Run workflow", con aprobación del
+# ambiente "production", y siempre con el mismo commit que está vivo en staging.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # token OIDC para Workload Identity Federation, sin llaves JSON
+
+concurrency:
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && 'prod' || 'staging' }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: xploretogether-cotizador
+  REGION: us-central1
+  ALLOWED_GOOGLE_DOMAINS: estudiantesembajadores.com
+  SMTP_USER: cotizador@estudiantesembajadores.com
+  APP_ONLY: '1'
+
+jobs:
+  staging:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: google-github-actions/auth@v3
+        with:
+          # Los crea infra/gcp/github-deploy-setup.sh; no son secretos.
+          workload_identity_provider: projects/396960829901/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: cotizador-deploy@xploretogether-cotizador.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - run: ENV=staging infra/gcp/deploy.sh
+
+  prod:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: google-github-actions/auth@v3
+        with:
+          # Los crea infra/gcp/github-deploy-setup.sh; no son secretos.
+          workload_identity_provider: projects/396960829901/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: cotizador-deploy@xploretogether-cotizador.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Usar el commit que está en staging
+        run: |
+          image="$(gcloud run services describe cotizador-api --region="$REGION" --project="$PROJECT_ID" \
+            --format='value(spec.template.spec.containers[0].image)')"
+          tag="${image##*:}"
+          echo "Staging corre $tag"
+          git checkout --detach "$tag"
+      - run: ENV=prod infra/gcp/deploy.sh

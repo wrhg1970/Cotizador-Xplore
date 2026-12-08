@@ -17,6 +17,8 @@
 # (gratis en https://pixabay.com/api/docs/ (con sesión iniciada)); igual que WeTravel. Sin ella solo se suben fotos propias.
 # Monitoreo (opcional): ALERT_EMAIL=persona@dominio crea revisiones de disponibilidad (web y API con BD)
 # cada 5 minutos y un aviso por correo a esa dirección si fallan. Basta pasarlo una vez.
+# APP_ONLY=1 (lo usa GitHub Actions): solo construye, migra, despliega y actualiza la tarea diaria;
+# se salta APIs, Cloud SQL, cuentas de servicio y permisos, que se preparan corriéndolo una vez a mano.
 # Siempre crea la tarea diaria de Cloud Scheduler (días hábiles, 13:00 hora de CDMX) que llama a /cron/daily.
 set -euo pipefail
 
@@ -49,6 +51,7 @@ SESSION_SECRET_NAME="cotizador${SUFFIX}-session-secret"
 CONN="$PROJECT_ID:$REGION:$DB_INSTANCE"
 
 exists() { "$@" >/dev/null 2>&1; }
+setup() { [[ -z "${APP_ONLY:-}" ]]; } # 0 salvo con APP_ONLY=1
 
 secret() { # secret <nombre> : lee el valor de stdin
   if exists gcloud secrets describe "$1"; then
@@ -58,6 +61,7 @@ secret() { # secret <nombre> : lee el valor de stdin
   fi
 }
 
+if setup; then
 echo "== APIs"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com \
   secretmanager.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
@@ -80,6 +84,7 @@ if [[ "$(gcloud sql instances describe "$DB_INSTANCE" \
 fi
 exists gcloud sql databases describe "$DB_NAME" --instance="$DB_INSTANCE" ||
   gcloud sql databases create "$DB_NAME" --instance="$DB_INSTANCE"
+fi
 
 echo "== Secretos"
 if ! exists gcloud secrets describe "$DB_SECRET"; then
@@ -95,7 +100,7 @@ if ! exists gcloud secrets describe cotizador-google-client-secret; then
   printf '%s' "$GOOGLE_CLIENT_SECRET" | secret cotizador-google-client-secret
 fi
 # Cloud Build usa la cuenta por defecto de Compute en proyectos nuevos y ya no recibe permisos automáticos.
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUNTIME_SA" \
+setup && gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUNTIME_SA" \
   --role=roles/cloudbuild.builds.builder --condition=None >/dev/null
 
 echo "== Cuentas de servicio"
@@ -112,12 +117,13 @@ service_account() { # service_account <nombre> <descripción> : imprime el corre
 APP_SA="$(service_account "cotizador-run${SUFFIX:--staging}" "Cotizador $ENV: API y migraciones")"
 WEB_SA="$(service_account cotizador-web "Cotizador: web, sin permisos")"
 # aiplatform.user: the sheet importer calls Gemini on Vertex AI with this account, no API keys.
-for role in roles/cloudsql.client roles/aiplatform.user; do
+setup && for role in roles/cloudsql.client roles/aiplatform.user; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$APP_SA" \
     --role="$role" --condition=None >/dev/null
 done
 # Acceso secreto por secreto: los de este ambiente y los compartidos (OAuth, correo, integraciones).
 grant_secrets() {
+  setup || return 0
   local s
   for s in "$DB_SECRET" "$SESSION_SECRET_NAME" "cotizador${SUFFIX}-cron-secret" "cotizador${SUFFIX}-vapid-key" \
     cotizador-google-client-secret cotizador-smtp-password cotizador-wetravel-api-key \
@@ -213,6 +219,7 @@ echo "== Web"
 gcloud run deploy "cotizador-web$SUFFIX" --image="$REPO/web$SUFFIX:$TAG" --region="$REGION" --port=3000 \
   --allow-unauthenticated --service-account="$WEB_SA"
 
+if setup; then
 echo "== Permisos de la cuenta por defecto"
 # Se quitan solo cuando ningún servicio ni job de los dos ambientes la usa: si prod aún no se redespliega,
 # sus instancias nuevas seguirían necesitando leer los secretos con ella.
@@ -243,6 +250,7 @@ if gcloud projects get-iam-policy "$PROJECT_ID" --flatten='bindings[].members' \
   --filter="bindings.role=roles/editor AND bindings.members=serviceAccount:$RUNTIME_SA" \
   --format='value(bindings.role)' | grep -q editor; then
   echo "Aviso: $RUNTIME_SA tiene el rol Editor del proyecto; ver docs/DEPLOYMENT.md (Seguridad) antes de quitarlo."
+fi
 fi
 
 echo "== Tarea diaria (Banxico y avisos)"
