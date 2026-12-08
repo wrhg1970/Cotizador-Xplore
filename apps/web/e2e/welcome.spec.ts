@@ -18,7 +18,7 @@ test('first visit shows the tour for the person’s roles once; the guide lists 
   await expect(tour).toBeHidden();
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Carla/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('link', { name: 'Ayuda' }).click();

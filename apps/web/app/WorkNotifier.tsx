@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from './lib/api';
+import { LineIcon } from './LineIcon';
 
 interface Item {
   kind: string;
@@ -104,10 +105,12 @@ export function WorkNotifier() {
   if (permission !== 'default') return null;
   return (
     <button
-      className="secondary"
+      type="button"
+      className="foot-link"
       onClick={() => void Notification.requestPermission().then(setPermission)}
       title="Avisos en este dispositivo de tareas nuevas y atrasos"
     >
+      <LineIcon name="bell" />
       Activar avisos
     </button>
   );

@@ -76,7 +76,7 @@ test('full flow: login, quote, authorize, send and win', async ({ browser, page 
 
   // 5. Will (2026-12-01): the advisor who requested it accepts it from Inicio before it goes out.
   await quo.reload();
-  await expect(quo.getByRole('button', { name: '🔒 Enviar al colegio' })).toBeDisabled();
+  await expect(quo.getByRole('button', { name: 'Enviar al colegio' })).toBeDisabled();
   await expect(quo.getByRole('status', { name: 'Estado de autorización' })).toContainText(
     'Esperando aceptación de Ana Vende',
   );

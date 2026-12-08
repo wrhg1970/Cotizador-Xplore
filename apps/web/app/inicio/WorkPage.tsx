@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { api, errorText } from '../lib/api';
 import type { RequestStatus } from '@ee/contracts';
 import { fmtDate, requestLabel, STATUS_LABEL } from '../lib/types';
-import { useMe } from '../lib/useMe';
+import { LineIcon } from '../LineIcon';
 import { DEFAULT_OFFICE_VIEW, OfficeFilter, visibleOffices } from '../OfficeFilter';
 
 type TaskKind =
@@ -174,9 +174,10 @@ const conversion = (s: Partial<Record<RequestStatus, number>>) => {
   return answered ? `${Math.round((won / answered) * 100)}%` : '—';
 };
 
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+// Estilo A (Will, 2026-12-07): the title names the page, the date sits under it.
+const today = () => {
+  const d = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  return d.charAt(0).toUpperCase() + d.slice(1);
 };
 
 // "Por aceptar" opens the client proposal: requesters who don't see costs can open that one.
@@ -271,7 +272,6 @@ type View = 'ROWS' | 'COMPACT' | 'KANBAN';
 
 /** "Inicio" opens it as a list, "Mi Dashboard" as the Kanban board. */
 export function WorkPage({ initialView }: { initialView: View }) {
-  const me = useMe();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -317,9 +317,10 @@ export function WorkPage({ initialView }: { initialView: View }) {
     <>
       <div className="row greeting" style={{ justifyContent: 'space-between' }}>
         <div>
-          <h1>{me ? `${greeting()}, ${me.name.split(' ')[0]}.` : 'Mi trabajo'}</h1>
+          <h1>{initialView === 'KANBAN' ? 'Mi dashboard' : 'Inicio'}</h1>
           {data && (
             <p>
+              {today()}.{' '}
               {data.tasks.length === 0 ? (
                 'No tienes pendientes por ahora.'
               ) : (
@@ -335,6 +336,7 @@ export function WorkPage({ initialView }: { initialView: View }) {
           )}
         </div>
         <Link className="button" href="/solicitudes/nueva">
+          <LineIcon name="plus" size={14} />
           Nueva solicitud
         </Link>
       </div>
@@ -363,16 +365,14 @@ export function WorkPage({ initialView }: { initialView: View }) {
       )}
       {data && (
         <>
-          <section className="stages" aria-label="Etapas">
+          <section className="card stages" aria-label="Etapas">
             {STAGES.map((s) => {
               const inStage = data.requests.filter((r) => r.stage === s.stage);
               const due = inStage.filter((r) => tasksOf(r.id).length).length;
               return (
-                <div key={s.stage} className="card stage">
-                  <div className="eyebrow">Etapa 0{s.stage} de 04</div>
-                  <h2 style={{ margin: '2px 0 0' }}>{s.name}</h2>
+                <div key={s.stage} className="stage" title={s.about}>
+                  <h2>{s.name}</h2>
                   <div className="count">{inStage.length}</div>
-                  <div className="muted">{s.about}</div>
                   <div className={due ? 'due' : 'clear'}>{due ? needs(due) : 'Al día en esta etapa'}</div>
                 </div>
               );
@@ -403,7 +403,7 @@ export function WorkPage({ initialView }: { initialView: View }) {
                 </button>
               </div>
               {filter !== 'OFFICES' && (
-                <div className="tabs" role="group" aria-label="Vista" style={{ margin: 0 }}>
+                <div className="seg" role="group" aria-label="Vista">
                   {(
                     [
                       ['ROWS', 'Filas'],

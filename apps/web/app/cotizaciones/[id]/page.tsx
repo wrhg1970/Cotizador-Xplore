@@ -1,5 +1,6 @@
 'use client';
 
+import { LineIcon } from '../../LineIcon';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -84,7 +85,7 @@ const TABS = ['hoja', 'conceptos', 'pagos', 'volumen', 'propuesta', 'importar'] 
 type BlockTab = LineCategory | 'FLIGHT';
 const BLOCK_TABS: { category: BlockTab; title: string }[] = [
   ...SHEET_BLOCKS.slice(0, 3),
-  { category: 'FLIGHT', title: '✈ Avión' },
+  { category: 'FLIGHT', title: 'Avión' },
   ...SHEET_BLOCKS.slice(3),
 ];
 
@@ -407,7 +408,7 @@ export default function QuoteEditorPage() {
       </span>
       {q.status === 'SUPERSEDED' && newest && newest.id !== q.id && (
         <span className="last">
-          🔒 Congelada, solo lectura ·{' '}
+          <LineIcon name="lock" size={14} /> Congelada, solo lectura ·{' '}
           <Link href={`/cotizaciones/${newest.id}`}>
             Ir a la versión {newest.number} ({QUOTE_STATUS_LABEL[newest.status]})
           </Link>
@@ -460,7 +461,14 @@ export default function QuoteEditorPage() {
             disabled={!accepted}
             title={accepted ? undefined : 'Falta la aceptación de quien solicitó la cotización'}
           >
-            {accepted ? 'Enviar al colegio →' : '🔒 Enviar al colegio'}
+            {accepted ? (
+              'Ir al envío al colegio'
+            ) : (
+              <>
+                <LineIcon name="lock" size={14} />
+                Enviar al colegio
+              </>
+            )}
           </button>
         )}
         {/* Will (2026-12-01): only the super admin and authorizers publish the authorized trip. */}
@@ -750,579 +758,171 @@ export default function QuoteEditorPage() {
           </>
         }
       />
-      <QuoteHeader
-        q={q}
-        req={req}
-        authStrip={authStrip}
-        expiredAction={
-          editable ? (
-            <button type="button" className="secondary" onClick={renew}>
-              Extender +15 días y actualizar tipos de cambio
-            </button>
-          ) : works && q.status === 'APPROVED' ? (
-            <button type="button" className="secondary" onClick={() => void newVersion()}>
-              Crear versión nueva para renovar
-            </button>
-          ) : null
-        }
-      />
-
-      <TotalsBar
-        p={live}
-        currency={draft.saleCurrency}
-        dirty={dirty}
-        saving={saving}
-        error={error}
-        onSave={editable ? () => void save() : undefined}
-      />
-
-      {notice && <p role="status">{notice}</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {q.warnings.map((w) => (
-        <p key={w.code + w.message} className="error">
-          {w.message}
-        </p>
-      ))}
-
-      {!isAuthorized(q.status) && (
-        <p className="legend" role="status">
-          <strong>{PENDING_LEGEND}</strong>
-          <span>La propuesta no se puede enviar ni descargar hasta que se apruebe.</span>
-        </p>
-      )}
-
-      <div role="tablist" aria-label="Secciones de la cotización" className="tabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            id={`tab-${t}`}
-            role="tab"
-            aria-selected={current === t}
-            aria-controls={`panel-${t}`}
-            tabIndex={current === t ? 0 : -1}
-            onClick={() => setTab(t)}
-            onKeyDown={(e) => {
-              const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-              if (!step) return;
-              const next = tabs[(tabs.indexOf(t) + step + tabs.length) % tabs.length]!;
-              setTab(next);
-              document.getElementById(`tab-${next}`)?.focus();
-            }}
-          >
-            {TAB_LABEL[t]}
-          </button>
-        ))}
-      </div>
-
-      <div {...tabProps('pagos')}>
-        <PaymentPlan draft={draft} set={set} live={live} editable={editable} fileName={fileName} />
-      </div>
-
-      <div {...tabProps('volumen')}>
-        {live.ok ? (
-          <>
-            <Sensitivity input={live.input} d={draft} />
-            <VolumeMatrix
-              input={live.input}
-              d={draft}
-              editable={editable}
-              onFix={(n, chaperones) => {
-                set({ participants: n, chaperones });
-                setNotice(
-                  `Aforo fijado en ${n} estudiantes y ${chaperones} chaperones de la escuela; guarda para conservarlo.`,
-                );
-              }}
-              onShow={(show) => set({ showVolumePrices: show })}
-              fileName={fileName}
-            />
-          </>
-        ) : (
-          <p className="muted">{live.reason}</p>
-        )}
-      </div>
-
-      <div id="panel-bitacora" hidden={current !== 'bitacora'}>
-        <Timeline data={timeline} folio={req?.folio ?? ''} />
-      </div>
-
-      {editable && (
-        <div {...tabProps('importar')}>
-          <SheetImport
-            quoteId={q.id}
-            onApply={(p, mode) => {
-              set({
-                lines: mode === 'replace' ? p.lines : [...draft.lines, ...p.lines],
-                ...(p.itinerary.length ? { itinerary: p.itinerary } : {}),
-                ...(p.exclusions.length ? { exclusions: p.exclusions } : {}),
-              });
-              if (p.targetMarginRate) {
-                setMarginPct(toPct(p.targetMarginRate));
-                setByPrice(false);
-              }
-              setNotice('Conceptos importados: revísalos y pulsa “Guardar y calcular”.');
-              setTab('conceptos');
-            }}
+      {/* Will (2026-12-07): estilo A con la hoja de la opción B, precio y autorización en un riel a la derecha. */}
+      <div className="quote-layout">
+        <div className="quote-main">
+          <QuoteHeader
+            q={q}
+            req={req}
+            expiredAction={
+              editable ? (
+                <button type="button" className="secondary" onClick={renew}>
+                  Extender +15 días y actualizar tipos de cambio
+                </button>
+              ) : works && q.status === 'APPROVED' ? (
+                <button type="button" className="secondary" onClick={() => void newVersion()}>
+                  Crear versión nueva para renovar
+                </button>
+              ) : null
+            }
           />
-        </div>
-      )}
 
-      {/* Solo los campos se bloquean; pestañas, flechas y vistas siguen funcionando en solo lectura. */}
-      <div className="editor">
-        <div {...tabProps('hoja')}>
-          {!editable && sheet}
-          <LockedFold locked={!editable} lines={draft.lines.length}>
-            <fieldset disabled={!editable} className="editor">
-              <section className="card compact" aria-labelledby="grupo">
-                <div className="section-head">
-                  <h2 id="grupo">Grupo y precio</h2>
-                  <span className="muted">
-                    {[req?.program, req && `${req.city}, ${req.countryCode}`, tripDays && `${tripDays} días`]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                  {live.ok && (
-                    <span className={goodPct ? 'pill ok' : 'pill warn'}>
-                      {goodPct
-                        ? `Rentabilidad óptima (≥${OPTIMAL_PCT}%)`
-                        : `Comisión por debajo de ${OPTIMAL_PCT}%`}
-                    </span>
-                  )}
-                </div>
-                <div className="fields">
-                  <label>
-                    Estudiantes
-                    <input
-                      type="number"
-                      min={1}
-                      value={draft.participants}
-                      onChange={(e) => set({ participants: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label>
-                    Chaperones de la escuela
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.chaperones}
-                      onChange={(e) => set({ chaperones: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label>
-                    Chaperones EE
-                    <input
-                      type="number"
-                      min={0}
-                      value={draft.staff}
-                      onChange={(e) => set({ staff: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label>
-                    Moneda de venta
-                    <select
-                      value={draft.saleCurrency}
-                      onChange={(e) => set({ saleCurrency: e.target.value as CurrencyCode })}
-                    >
-                      {CurrencyCode.options.map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    % Comisión (sobre el precio final)
-                    <input
-                      type="number"
-                      min={0}
-                      max={99.9999}
-                      step="0.01"
-                      value={marginPct}
-                      onChange={(e) => {
-                        setMarginPct(e.target.value);
-                        setByPrice(false);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    Precio final por estudiante
-                    <input
-                      type="number"
-                      min={1}
-                      step="1"
-                      value={targetPrice}
-                      title={
-                        byPrice
-                          ? 'Al guardar se calcula el % que da este precio'
-                          : 'O escribe el precio y se calcula el %'
-                      }
-                      onChange={(e) => {
-                        setTargetPrice(e.target.value);
-                        setByPrice(true);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    Vigencia
-                    <input
-                      type="date"
-                      value={draft.validUntil ?? ''}
-                      onChange={(e) => set({ validUntil: e.target.value || null })}
-                    />
-                  </label>
-                </div>
-              </section>
-            </fieldset>
+          {notice && <p role="status">{notice}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {q.warnings.map((w) => (
+            <p key={w.code + w.message} className="error">
+              {w.message}
+            </p>
+          ))}
 
-            <section aria-labelledby="conceptos">
-              <div className="section-head">
-                <h2 id="conceptos">Conceptos</h2>
-                <span className="muted">
-                  En gastos por día, la cantidad son los días
-                  {tripDays ? ` (este viaje: ${tripDays}, contando salida y regreso)` : ''}. El precio final
-                  se redondea hacia arriba al número entero.
-                </span>
-              </div>
-              <TeamEditsBanner
-                edits={q.teamEdits}
-                canAccept={quoter}
-                onAccept={() =>
-                  api<QuoteDto>(`/quotes/${q.id}/accept-team-edits`, { method: 'POST' }).then(setQ, (e) =>
-                    setError(errorText(e)),
-                  )
-                }
-              />
-              <div role="tablist" aria-label="Bloques de conceptos" className="tabs block-tabs">
-                {BLOCK_TABS.map((b, n) => (
-                  <button
-                    key={b.category}
-                    id={`block-tab-${b.category}`}
-                    role="tab"
-                    aria-selected={block === b.category}
-                    aria-controls={`block-panel-${b.category}`}
-                    tabIndex={block === b.category ? 0 : -1}
-                    onClick={() => setBlock(b.category)}
-                    onKeyDown={(e) => {
-                      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                      if (!step) return;
-                      const next = BLOCK_TABS[(n + step + BLOCK_TABS.length) % BLOCK_TABS.length]!;
-                      setBlock(next.category);
-                      document.getElementById(`block-tab-${next.category}`)?.focus();
-                    }}
-                  >
-                    <span className="tab-name">
-                      {b.title}
-                      {q.lines.some((l) => l.category === b.category && edits.has(l.id!)) && (
-                        <span className="team-dot" title="Con cambios del equipo comercial" />
-                      )}
-                    </span>
-                    <span className="tab-amount">
-                      {!live.ok
-                        ? '—'
-                        : b.category !== 'FLIGHT'
-                          ? `${thousands(live.byCategory[b.category])} ${draft.saleCurrency}`
-                          : live.flight
-                            ? `${thousands(live.flight.price)} ${live.flight.currency} / est.${live.flight.added ? '' : ' · aparte'}`
-                            : 'Sin avión'}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div
-                id="block-panel-FLIGHT"
-                role="tabpanel"
-                aria-labelledby="block-tab-FLIGHT"
-                hidden={block !== 'FLIGHT'}
-                className="card compact block"
+          <div role="tablist" aria-label="Secciones de la cotización" className="tabs">
+            {tabs.map((t) => (
+              <button
+                key={t}
+                id={`tab-${t}`}
+                role="tab"
+                aria-selected={current === t}
+                aria-controls={`panel-${t}`}
+                tabIndex={current === t ? 0 : -1}
+                onClick={() => setTab(t)}
+                onKeyDown={(e) => {
+                  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                  if (!step) return;
+                  const next = tabs[(tabs.indexOf(t) + step + tabs.length) % tabs.length]!;
+                  setTab(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }}
               >
-                <div className="block-head">
-                  <h3>✈ Avión</h3>
-                  <span className="muted">
-                    Boleto por persona; puede ir en otra moneda y se convierte con los tipos de cambio de esta
-                    cotización.
-                  </span>
-                  {live.ok && live.flight && (
-                    <span className="num subtotal">
-                      {thousands(live.flight.price)} {live.flight.currency} / est.
-                    </span>
-                  )}
-                </div>
-                <FlightPanel
-                  draft={draft}
-                  live={live}
+                {TAB_LABEL[t]}
+              </button>
+            ))}
+          </div>
+
+          <div {...tabProps('pagos')}>
+            <PaymentPlan draft={draft} set={set} live={live} editable={editable} fileName={fileName} />
+          </div>
+
+          <div {...tabProps('volumen')}>
+            {live.ok ? (
+              <>
+                <Sensitivity input={live.input} d={draft} />
+                <VolumeMatrix
+                  input={live.input}
+                  d={draft}
                   editable={editable}
-                  suppliers={suppliers}
-                  onChange={(flight) => set({ flight })}
+                  onFix={(n, chaperones) => {
+                    set({ participants: n, chaperones });
+                    setNotice(
+                      `Aforo fijado en ${n} estudiantes y ${chaperones} chaperones de la escuela; guarda para conservarlo.`,
+                    );
+                  }}
+                  onShow={(show) => set({ showVolumePrices: show })}
+                  fileName={fileName}
                 />
-              </div>
-              {SHEET_BLOCKS.map((b) => {
-                const rows = synced.map((l, i) => ({ l, i })).filter(({ l }) => l.category === b.category);
-                const used = new Set(rows.map(({ l }) => l.description));
-                const options = catalog.filter(
-                  (c) => c.category === b.category && c.active && !used.has(c.label),
-                );
-                const rates = suppliers.flatMap((sup) =>
-                  sup.rates
-                    .filter((r) => r.category === b.category && (!r.validUntil || r.validUntil >= today()))
-                    .map((r) => ({ ...r, supplier: sup.name })),
-                );
-                return (
-                  <div
-                    key={b.category}
-                    id={`block-panel-${b.category}`}
-                    role="tabpanel"
-                    aria-labelledby={`block-tab-${b.category}`}
-                    hidden={block !== b.category}
-                    className="card compact block"
-                  >
-                    <div className="block-head">
-                      <h3>
-                        <button
-                          type="button"
-                          className="fold"
-                          aria-expanded={!folded.includes(b.category)}
-                          onClick={() =>
-                            setFolded((f) =>
-                              f.includes(b.category) ? f.filter((c) => c !== b.category) : [...f, b.category],
-                            )
-                          }
-                        >
-                          <span aria-hidden="true" className="chevron">
-                            {folded.includes(b.category) ? '▸' : '▾'}
-                          </span>
-                          {b.title}
-                        </button>
-                      </h3>
+              </>
+            ) : (
+              <p className="muted">{live.reason}</p>
+            )}
+          </div>
+
+          <div id="panel-bitacora" hidden={current !== 'bitacora'}>
+            <Timeline data={timeline} folio={req?.folio ?? ''} />
+          </div>
+
+          {editable && (
+            <div {...tabProps('importar')}>
+              <SheetImport
+                quoteId={q.id}
+                onApply={(p, mode) => {
+                  set({
+                    lines: mode === 'replace' ? p.lines : [...draft.lines, ...p.lines],
+                    ...(p.itinerary.length ? { itinerary: p.itinerary } : {}),
+                    ...(p.exclusions.length ? { exclusions: p.exclusions } : {}),
+                  });
+                  if (p.targetMarginRate) {
+                    setMarginPct(toPct(p.targetMarginRate));
+                    setByPrice(false);
+                  }
+                  setNotice('Conceptos importados: revísalos y pulsa “Guardar y calcular”.');
+                  setTab('conceptos');
+                }}
+              />
+            </div>
+          )}
+
+          {/* Solo los campos se bloquean; pestañas, flechas y vistas siguen funcionando en solo lectura. */}
+          <div className="editor">
+            <div {...tabProps('hoja')}>
+              {!editable && sheet}
+              <LockedFold locked={!editable} lines={draft.lines.length}>
+                <fieldset disabled={!editable} className="editor">
+                  <section className="card compact" aria-labelledby="grupo">
+                    <div className="section-head">
+                      <h2 id="grupo">Grupo y precio</h2>
                       <span className="muted">
-                        {rows.length} {rows.length === 1 ? 'concepto' : 'conceptos'} · {b.hint}
+                        {[
+                          req?.program,
+                          req && `${req.city}, ${req.countryCode}`,
+                          tripDays && `${tripDays} días`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                       {live.ok && (
-                        <span className="num subtotal">
-                          {thousands(live.byCategory[b.category])} {draft.saleCurrency}
+                        <span className={goodPct ? 'pill ok' : 'pill warn'}>
+                          {goodPct
+                            ? `Rentabilidad óptima (≥${OPTIMAL_PCT}%)`
+                            : `Comisión por debajo de ${OPTIMAL_PCT}%`}
                         </span>
                       )}
                     </div>
-                    <fieldset disabled={!editable} className="editor">
-                      {rows.length > 0 && (
-                        <div className="table-wrap" hidden={folded.includes(b.category)}>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Concepto</th>
-                                <th>Cantidad</th>
-                                <th>Costo unitario</th>
-                                <th>Moneda</th>
-                                <th>Interno</th>
-                                <th>Nota / detalle</th>
-                                <th className="num">Total {draft.saleCurrency}</th>
-                                <th />
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {rows.map(({ l, i }) => (
-                                <tr key={i} className={markOf(l).className && 'team-row'}>
-                                  <td className="wide">
-                                    <input
-                                      {...markOf(l, 'description')}
-                                      aria-label={`Concepto ${i + 1}`}
-                                      value={l.description}
-                                      maxLength={300}
-                                      onChange={(e) => setLine(i, { description: e.target.value })}
-                                    />
-                                  </td>
-                                  <td>
-                                    <input
-                                      aria-label={`Cantidad ${i + 1}`}
-                                      inputMode="decimal"
-                                      size={5}
-                                      value={l.quantity}
-                                      disabled={mirrors.has(i)}
-                                      title={mirrors.has(i) ? 'Igual que el del estudiante' : undefined}
-                                      {...markOf(l, 'quantity')}
-                                      onChange={(e) => setLine(i, { quantity: e.target.value.trim() })}
-                                    />
-                                    {(l.category === 'PER_CHAPERONE' || l.category === 'PER_STAFF') && (
-                                      <span className="muted">
-                                        {' '}
-                                        × {l.category === 'PER_STAFF' ? draft.staff : draft.chaperones}
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td>
-                                    <input
-                                      aria-label={`Costo ${i + 1}`}
-                                      inputMode="decimal"
-                                      size={9}
-                                      value={l.unitCost}
-                                      disabled={mirrors.has(i)}
-                                      title={mirrors.has(i) ? 'Igual que el del estudiante' : undefined}
-                                      {...markOf(l, 'unitCost')}
-                                      onChange={(e) => setLine(i, { unitCost: e.target.value.trim() })}
-                                    />
-                                  </td>
-                                  <td>
-                                    <select
-                                      {...markOf(l, 'currency')}
-                                      aria-label={`Moneda ${i + 1}`}
-                                      value={l.currency}
-                                      disabled={mirrors.has(i)}
-                                      onChange={(e) =>
-                                        setLine(i, { currency: e.target.value as CurrencyCode })
-                                      }
-                                    >
-                                      {CurrencyCode.options.map((c) => (
-                                        <option key={c}>{c}</option>
-                                      ))}
-                                    </select>
-                                  </td>
-                                  <td>
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`Solo interno ${i + 1}`}
-                                      checked={l.internalOnly}
-                                      onChange={(e) => setLine(i, { internalOnly: e.target.checked })}
-                                    />
-                                  </td>
-                                  <td>
-                                    <input
-                                      aria-label={`Nota ${i + 1}`}
-                                      placeholder="+ nota…"
-                                      maxLength={300}
-                                      value={l.note ?? ''}
-                                      onChange={(e) => setLine(i, { note: e.target.value })}
-                                    />
-                                  </td>
-                                  <td className="num">
-                                    {live.ok ? thousands(live.lineTotals[i]) : '—'}
-                                    {l.id && edits.get(l.id)?.kind === 'ADDED' && (
-                                      <span className="team-tag">Nuevo</span>
-                                    )}
-                                  </td>
-                                  <td>
-                                    <button
-                                      className="secondary small"
-                                      aria-label={`Quitar ${i + 1}`}
-                                      onClick={() => set({ lines: draft.lines.filter((_, j) => j !== i) })}
-                                    >
-                                      ✕
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                      <div className="row" style={{ marginTop: 8 }} hidden={folded.includes(b.category)}>
-                        {options.length > 0 && (
-                          <select
-                            aria-label={`Rubro del catálogo: ${b.title}`}
-                            value=""
-                            onChange={(e) => {
-                              const c = options.find((o) => o.id === e.target.value);
-                              if (!c) return;
-                              const qty = c.perTripDay && tripDays ? String(tripDays) : '1';
-                              set({
-                                lines: [
-                                  ...draft.lines,
-                                  {
-                                    ...blankLine(draft.saleCurrency, b.category, c.label, qty),
-                                    internalOnly: c.internalOnly,
-                                  },
-                                ],
-                              });
-                            }}
-                          >
-                            <option value="">Agregar rubro del catálogo…</option>
-                            {options.map((o) => (
-                              <option key={o.id} value={o.id}>
-                                {o.label}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        {rates.length > 0 && (
-                          <select
-                            aria-label={`Tarifa de proveedor: ${b.title}`}
-                            value=""
-                            onChange={(e) => {
-                              const r = rates.find((o) => o.id === e.target.value);
-                              if (!r) return;
-                              set({
-                                lines: [
-                                  ...draft.lines,
-                                  {
-                                    ...blankLine(r.currency, b.category, r.description),
-                                    unitCost: r.unitCost,
-                                    costSource: r.supplier,
-                                  },
-                                ],
-                              });
-                            }}
-                          >
-                            <option value="">Agregar tarifa de proveedor…</option>
-                            {rates.map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {r.supplier}: {r.description} ({thousands(r.unitCost)} {r.currency})
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <button
-                          className="secondary small"
-                          aria-label={`Agregar concepto: ${b.title}`}
-                          onClick={() =>
-                            set({
-                              lines: [...draft.lines, blankLine(draft.saleCurrency, b.category, 'Otro')],
-                            })
-                          }
-                        >
-                          + Otro
-                        </button>
-                      </div>
-                    </fieldset>
-                  </div>
-                );
-              })}
-            </section>
-
-            <fieldset disabled={!editable} className="editor">
-              <FreePlaces draft={draft} set={set} live={live} />
-              <section className="card compact" aria-labelledby="fx">
-                <div className="section-head">
-                  <h2 id="fx">Tipos de cambio</h2>
-                  <span className="muted">
-                    Unidades de {draft.saleCurrency} por 1 unidad de la otra moneda, con fecha y fuente.
-                  </span>
-                  <div className="row">
-                    <button className="secondary" onClick={() => addFx()}>
-                      Agregar tipo de cambio
-                    </button>
-                    <button className="secondary" onClick={applyOfficialRates}>
-                      Usar tipos de cambio oficiales
-                    </button>
-                  </div>
-                </div>
-                {missingFx.length > 0 && (
-                  <p className="error" style={{ margin: '0 0 8px' }}>
-                    Falta el tipo de cambio de{' '}
-                    {missingFx.map((c) => `${c} → ${draft.saleCurrency}`).join(', ')} para calcular.{' '}
-                    {missingFx.map((c) => (
-                      <button key={c} className="secondary small" onClick={() => addFx(c)}>
-                        Capturar {c}
-                      </button>
-                    ))}
-                  </p>
-                )}
-                <div className="fields">
-                  {draft.fxRates.map((f, i) => (
-                    <div className="fx-row" key={i}>
+                    <div className="fields">
                       <label>
-                        De
+                        Estudiantes
+                        <input
+                          type="number"
+                          min={1}
+                          value={draft.participants}
+                          onChange={(e) => set({ participants: Number(e.target.value) })}
+                        />
+                      </label>
+                      <label>
+                        Chaperones de la escuela
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.chaperones}
+                          onChange={(e) => set({ chaperones: Number(e.target.value) })}
+                        />
+                      </label>
+                      <label>
+                        Chaperones EE
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.staff}
+                          onChange={(e) => set({ staff: Number(e.target.value) })}
+                        />
+                      </label>
+                      <label>
+                        Moneda de venta
                         <select
-                          value={f.fromCurrency}
-                          onChange={(e) => setFx(i, { fromCurrency: e.target.value as CurrencyCode })}
+                          value={draft.saleCurrency}
+                          onChange={(e) => set({ saleCurrency: e.target.value as CurrencyCode })}
                         >
                           {CurrencyCode.options.map((c) => (
                             <option key={c}>{c}</option>
@@ -1330,359 +930,786 @@ export default function QuoteEditorPage() {
                         </select>
                       </label>
                       <label>
-                        Tipo de cambio
+                        % Comisión (sobre el precio final)
                         <input
-                          inputMode="decimal"
-                          value={f.rate}
-                          placeholder="0.00"
-                          onChange={(e) => setFx(i, { rate: e.target.value.trim() })}
+                          type="number"
+                          min={0}
+                          max={99.9999}
+                          step="0.01"
+                          value={marginPct}
+                          onChange={(e) => {
+                            setMarginPct(e.target.value);
+                            setByPrice(false);
+                          }}
                         />
                       </label>
                       <label>
-                        Fecha
+                        Precio final por estudiante
+                        <input
+                          type="number"
+                          min={1}
+                          step="1"
+                          value={targetPrice}
+                          title={
+                            byPrice
+                              ? 'Al guardar se calcula el % que da este precio'
+                              : 'O escribe el precio y se calcula el %'
+                          }
+                          onChange={(e) => {
+                            setTargetPrice(e.target.value);
+                            setByPrice(true);
+                          }}
+                        />
+                      </label>
+                      <label>
+                        Vigencia
                         <input
                           type="date"
-                          value={f.rateDate}
-                          onChange={(e) => setFx(i, { rateDate: e.target.value })}
+                          value={draft.validUntil ?? ''}
+                          onChange={(e) => set({ validUntil: e.target.value || null })}
                         />
                       </label>
-                      <label>
-                        Fuente
-                        <input
-                          value={f.source}
-                          maxLength={150}
-                          placeholder="Banxico, banco, proveedor…"
-                          onChange={(e) => setFx(i, { source: e.target.value })}
-                        />
-                      </label>
-                      <button
-                        className="secondary small"
-                        aria-label={`Quitar tipo de cambio ${f.fromCurrency}`}
-                        onClick={() => set({ fxRates: draft.fxRates.filter((_, j) => j !== i) })}
-                      >
-                        ✕
-                      </button>
                     </div>
-                  ))}
-                  {draft.saleCurrency !== 'MXN' && (
-                    <label className="fx-mxn">
-                      Tipo de cambio a MXN (aproximado)
-                      <input
-                        inputMode="decimal"
-                        value={draft.mxnRate ?? ''}
-                        placeholder="20.39"
-                        onChange={(e) => set({ mxnRate: e.target.value })}
-                      />
-                    </label>
-                  )}
-                </div>
-              </section>
-            </fieldset>
-          </LockedFold>
-          {editable && sheet}
-        </div>
+                  </section>
+                </fieldset>
 
-        <div {...tabProps('conceptos')}>
-          <section className="card compact" aria-labelledby="datos-solicitud">
-            <div className="section-head">
-              <h2 id="datos-solicitud">Datos de la solicitud</h2>
-              {req && <Link href={`/solicitudes/${req.id}`}>Ver o editar en la solicitud</Link>}
-            </div>
-            {req && <RequestDataTabs r={req} />}
-          </section>
-          {editable && req && (
-            <QuickLoad
-              draft={draft}
-              set={set}
-              officeId={req.office.id}
-              suppliers={suppliers}
-              onMargin={(rate) => {
-                setMarginPct(toPct(rate));
-                setByPrice(false);
-              }}
-              onNotice={setNotice}
-            />
-          )}
-          {editable && (
-            <NewConcept
-              draft={draft}
-              set={set}
-              catalog={catalog}
-              tripDays={tripDays}
-              canSaveToCatalog={!!me?.roles.some((r) => r.role === 'SYSTEM_ADMIN')}
-              onCatalog={(c) => setCatalog([...catalog, c])}
-              onNotice={setNotice}
-            />
-          )}
-        </div>
-
-        <div {...tabProps('propuesta')}>
-          <fieldset disabled={!editable} className="editor">
-            <ProposalContent draft={draft} set={set} city={req?.city ?? ''} />
-          </fieldset>
-        </div>
-      </div>
-
-      <div className="ficha flow">
-        <section className="card" aria-labelledby="autorizacion">
-          <div className="flow-head">
-            <h2 id="autorizacion">
-              {!isAuthorized(q.status)
-                ? 'Autorización'
-                : q.status === 'APPROVED'
-                  ? 'Enviar al colegio'
-                  : 'Envío al colegio'}
-            </h2>
-            <span className="row">
-              <Link className="button secondary" href={`/cotizaciones/${q.id}/propuesta`}>
-                {isAuthorized(q.status) ? 'Ver propuesta para compartir' : 'Vista previa de la propuesta'}
-              </Link>
-              {correcting && (
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    const comment = window.prompt('Comentario para el cotizador (obligatorio):')?.trim();
-                    if (comment) void act('return', { comment });
-                  }}
-                >
-                  Devolver al cotizador
-                </button>
-              )}
-              {approver && q.status === 'APPROVED' && (
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    const comment = window
-                      .prompt(
-                        'Motivo para revocar la aprobación (obligatorio). Así podrás aprobar otro escenario:',
+                <section aria-labelledby="conceptos">
+                  <div className="section-head">
+                    <h2 id="conceptos">Conceptos</h2>
+                    <span className="muted">
+                      En gastos por día, la cantidad son los días
+                      {tripDays ? ` (este viaje: ${tripDays}, contando salida y regreso)` : ''}. El precio
+                      final se redondea hacia arriba al número entero.
+                    </span>
+                  </div>
+                  <TeamEditsBanner
+                    edits={q.teamEdits}
+                    canAccept={quoter}
+                    onAccept={() =>
+                      api<QuoteDto>(`/quotes/${q.id}/accept-team-edits`, { method: 'POST' }).then(setQ, (e) =>
+                        setError(errorText(e)),
                       )
-                      ?.trim();
-                    if (comment) void act('revoke', { comment });
-                  }}
-                >
-                  Revocar aprobación
-                </button>
-              )}
-              {works && (
-                <button
-                  className="secondary"
-                  onClick={async () => {
-                    const name = window.prompt('Nombre de la plantilla:', q.scenarioName)?.trim();
-                    if (!name) return;
-                    setError(null);
-                    try {
-                      await api(`/quotes/${q.id}/template`, { method: 'POST', body: { name } });
-                      setNotice(`Plantilla "${name}" guardada para la oficina`);
-                    } catch (e) {
-                      setError(errorText(e));
                     }
+                  />
+                  <div role="tablist" aria-label="Bloques de conceptos" className="tabs block-tabs">
+                    {BLOCK_TABS.map((b, n) => (
+                      <button
+                        key={b.category}
+                        id={`block-tab-${b.category}`}
+                        role="tab"
+                        aria-selected={block === b.category}
+                        aria-controls={`block-panel-${b.category}`}
+                        tabIndex={block === b.category ? 0 : -1}
+                        onClick={() => setBlock(b.category)}
+                        onKeyDown={(e) => {
+                          const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                          if (!step) return;
+                          const next = BLOCK_TABS[(n + step + BLOCK_TABS.length) % BLOCK_TABS.length]!;
+                          setBlock(next.category);
+                          document.getElementById(`block-tab-${next.category}`)?.focus();
+                        }}
+                      >
+                        <span className="tab-name">
+                          {b.title}
+                          {q.lines.some((l) => l.category === b.category && edits.has(l.id!)) && (
+                            <span className="team-dot" title="Con cambios del equipo comercial" />
+                          )}
+                        </span>
+                        <span className="tab-amount">
+                          {!live.ok
+                            ? '—'
+                            : b.category !== 'FLIGHT'
+                              ? `${thousands(live.byCategory[b.category])} ${draft.saleCurrency}`
+                              : live.flight
+                                ? `${thousands(live.flight.price)} ${live.flight.currency} / est.${live.flight.added ? '' : ' · aparte'}`
+                                : 'Sin avión'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    id="block-panel-FLIGHT"
+                    role="tabpanel"
+                    aria-labelledby="block-tab-FLIGHT"
+                    hidden={block !== 'FLIGHT'}
+                    className="card compact block"
+                  >
+                    <div className="block-head">
+                      <h3>Avión</h3>
+                      <span className="muted">
+                        Boleto por persona; puede ir en otra moneda y se convierte con los tipos de cambio de
+                        esta cotización.
+                      </span>
+                      {live.ok && live.flight && (
+                        <span className="num subtotal">
+                          {thousands(live.flight.price)} {live.flight.currency} / est.
+                        </span>
+                      )}
+                    </div>
+                    <FlightPanel
+                      draft={draft}
+                      live={live}
+                      editable={editable}
+                      suppliers={suppliers}
+                      onChange={(flight) => set({ flight })}
+                    />
+                  </div>
+                  {SHEET_BLOCKS.map((b) => {
+                    const rows = synced
+                      .map((l, i) => ({ l, i }))
+                      .filter(({ l }) => l.category === b.category);
+                    const used = new Set(rows.map(({ l }) => l.description));
+                    const options = catalog.filter(
+                      (c) => c.category === b.category && c.active && !used.has(c.label),
+                    );
+                    const rates = suppliers.flatMap((sup) =>
+                      sup.rates
+                        .filter(
+                          (r) => r.category === b.category && (!r.validUntil || r.validUntil >= today()),
+                        )
+                        .map((r) => ({ ...r, supplier: sup.name })),
+                    );
+                    return (
+                      <div
+                        key={b.category}
+                        id={`block-panel-${b.category}`}
+                        role="tabpanel"
+                        aria-labelledby={`block-tab-${b.category}`}
+                        hidden={block !== b.category}
+                        className="card compact block"
+                      >
+                        <div className="block-head">
+                          <h3>
+                            <button
+                              type="button"
+                              className="fold"
+                              aria-expanded={!folded.includes(b.category)}
+                              onClick={() =>
+                                setFolded((f) =>
+                                  f.includes(b.category)
+                                    ? f.filter((c) => c !== b.category)
+                                    : [...f, b.category],
+                                )
+                              }
+                            >
+                              <span aria-hidden="true" className="chevron">
+                                {folded.includes(b.category) ? '▸' : '▾'}
+                              </span>
+                              {b.title}
+                            </button>
+                          </h3>
+                          <span className="muted">
+                            {rows.length} {rows.length === 1 ? 'concepto' : 'conceptos'} · {b.hint}
+                          </span>
+                          {live.ok && (
+                            <span className="num subtotal">
+                              {thousands(live.byCategory[b.category])} {draft.saleCurrency}
+                            </span>
+                          )}
+                        </div>
+                        <fieldset disabled={!editable} className="editor">
+                          {rows.length > 0 && (
+                            <div className="table-wrap" hidden={folded.includes(b.category)}>
+                              <table>
+                                <thead>
+                                  <tr>
+                                    <th>Concepto</th>
+                                    <th>Cantidad</th>
+                                    <th>Costo unitario</th>
+                                    <th>Moneda</th>
+                                    <th>Interno</th>
+                                    <th>Nota / detalle</th>
+                                    <th className="num">Total {draft.saleCurrency}</th>
+                                    <th />
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {rows.map(({ l, i }) => (
+                                    <tr key={i} className={markOf(l).className && 'team-row'}>
+                                      <td className="wide">
+                                        <input
+                                          {...markOf(l, 'description')}
+                                          aria-label={`Concepto ${i + 1}`}
+                                          value={l.description}
+                                          maxLength={300}
+                                          onChange={(e) => setLine(i, { description: e.target.value })}
+                                        />
+                                      </td>
+                                      <td>
+                                        <input
+                                          aria-label={`Cantidad ${i + 1}`}
+                                          inputMode="decimal"
+                                          size={5}
+                                          value={l.quantity}
+                                          disabled={mirrors.has(i)}
+                                          title={mirrors.has(i) ? 'Igual que el del estudiante' : undefined}
+                                          {...markOf(l, 'quantity')}
+                                          onChange={(e) => setLine(i, { quantity: e.target.value.trim() })}
+                                        />
+                                        {(l.category === 'PER_CHAPERONE' || l.category === 'PER_STAFF') && (
+                                          <span className="muted">
+                                            {' '}
+                                            × {l.category === 'PER_STAFF' ? draft.staff : draft.chaperones}
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td>
+                                        <input
+                                          aria-label={`Costo ${i + 1}`}
+                                          inputMode="decimal"
+                                          size={9}
+                                          value={l.unitCost}
+                                          disabled={mirrors.has(i)}
+                                          title={mirrors.has(i) ? 'Igual que el del estudiante' : undefined}
+                                          {...markOf(l, 'unitCost')}
+                                          onChange={(e) => setLine(i, { unitCost: e.target.value.trim() })}
+                                        />
+                                      </td>
+                                      <td>
+                                        <select
+                                          {...markOf(l, 'currency')}
+                                          aria-label={`Moneda ${i + 1}`}
+                                          value={l.currency}
+                                          disabled={mirrors.has(i)}
+                                          onChange={(e) =>
+                                            setLine(i, { currency: e.target.value as CurrencyCode })
+                                          }
+                                        >
+                                          {CurrencyCode.options.map((c) => (
+                                            <option key={c}>{c}</option>
+                                          ))}
+                                        </select>
+                                      </td>
+                                      <td>
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Solo interno ${i + 1}`}
+                                          checked={l.internalOnly}
+                                          onChange={(e) => setLine(i, { internalOnly: e.target.checked })}
+                                        />
+                                      </td>
+                                      <td>
+                                        <input
+                                          aria-label={`Nota ${i + 1}`}
+                                          placeholder="+ nota…"
+                                          maxLength={300}
+                                          value={l.note ?? ''}
+                                          onChange={(e) => setLine(i, { note: e.target.value })}
+                                        />
+                                      </td>
+                                      <td className="num">
+                                        {live.ok ? thousands(live.lineTotals[i]) : '—'}
+                                        {l.id && edits.get(l.id)?.kind === 'ADDED' && (
+                                          <span className="team-tag">Nuevo</span>
+                                        )}
+                                      </td>
+                                      <td>
+                                        <button
+                                          className="secondary small"
+                                          aria-label={`Quitar ${i + 1}`}
+                                          onClick={() =>
+                                            set({ lines: draft.lines.filter((_, j) => j !== i) })
+                                          }
+                                        >
+                                          ✕
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                          <div className="row" style={{ marginTop: 8 }} hidden={folded.includes(b.category)}>
+                            {options.length > 0 && (
+                              <select
+                                aria-label={`Rubro del catálogo: ${b.title}`}
+                                value=""
+                                onChange={(e) => {
+                                  const c = options.find((o) => o.id === e.target.value);
+                                  if (!c) return;
+                                  const qty = c.perTripDay && tripDays ? String(tripDays) : '1';
+                                  set({
+                                    lines: [
+                                      ...draft.lines,
+                                      {
+                                        ...blankLine(draft.saleCurrency, b.category, c.label, qty),
+                                        internalOnly: c.internalOnly,
+                                      },
+                                    ],
+                                  });
+                                }}
+                              >
+                                <option value="">Agregar rubro del catálogo…</option>
+                                {options.map((o) => (
+                                  <option key={o.id} value={o.id}>
+                                    {o.label}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            {rates.length > 0 && (
+                              <select
+                                aria-label={`Tarifa de proveedor: ${b.title}`}
+                                value=""
+                                onChange={(e) => {
+                                  const r = rates.find((o) => o.id === e.target.value);
+                                  if (!r) return;
+                                  set({
+                                    lines: [
+                                      ...draft.lines,
+                                      {
+                                        ...blankLine(r.currency, b.category, r.description),
+                                        unitCost: r.unitCost,
+                                        costSource: r.supplier,
+                                      },
+                                    ],
+                                  });
+                                }}
+                              >
+                                <option value="">Agregar tarifa de proveedor…</option>
+                                {rates.map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.supplier}: {r.description} ({thousands(r.unitCost)} {r.currency})
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            <button
+                              className="secondary small"
+                              aria-label={`Agregar concepto: ${b.title}`}
+                              onClick={() =>
+                                set({
+                                  lines: [...draft.lines, blankLine(draft.saleCurrency, b.category, 'Otro')],
+                                })
+                              }
+                            >
+                              + Otro
+                            </button>
+                          </div>
+                        </fieldset>
+                      </div>
+                    );
+                  })}
+                </section>
+
+                <fieldset disabled={!editable} className="editor">
+                  <FreePlaces draft={draft} set={set} live={live} />
+                  <section className="card compact" aria-labelledby="fx">
+                    <div className="section-head">
+                      <h2 id="fx">Tipos de cambio</h2>
+                      <span className="muted">
+                        Unidades de {draft.saleCurrency} por 1 unidad de la otra moneda, con fecha y fuente.
+                      </span>
+                      <div className="row">
+                        <button className="secondary" onClick={() => addFx()}>
+                          Agregar tipo de cambio
+                        </button>
+                        <button className="secondary" onClick={applyOfficialRates}>
+                          Usar tipos de cambio oficiales
+                        </button>
+                      </div>
+                    </div>
+                    {missingFx.length > 0 && (
+                      <p className="error" style={{ margin: '0 0 8px' }}>
+                        Falta el tipo de cambio de{' '}
+                        {missingFx.map((c) => `${c} → ${draft.saleCurrency}`).join(', ')} para calcular.{' '}
+                        {missingFx.map((c) => (
+                          <button key={c} className="secondary small" onClick={() => addFx(c)}>
+                            Capturar {c}
+                          </button>
+                        ))}
+                      </p>
+                    )}
+                    <div className="fields">
+                      {draft.fxRates.map((f, i) => (
+                        <div className="fx-row" key={i}>
+                          <label>
+                            De
+                            <select
+                              value={f.fromCurrency}
+                              onChange={(e) => setFx(i, { fromCurrency: e.target.value as CurrencyCode })}
+                            >
+                              {CurrencyCode.options.map((c) => (
+                                <option key={c}>{c}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Tipo de cambio
+                            <input
+                              inputMode="decimal"
+                              value={f.rate}
+                              placeholder="0.00"
+                              onChange={(e) => setFx(i, { rate: e.target.value.trim() })}
+                            />
+                          </label>
+                          <label>
+                            Fecha
+                            <input
+                              type="date"
+                              value={f.rateDate}
+                              onChange={(e) => setFx(i, { rateDate: e.target.value })}
+                            />
+                          </label>
+                          <label>
+                            Fuente
+                            <input
+                              value={f.source}
+                              maxLength={150}
+                              placeholder="Banxico, banco, proveedor…"
+                              onChange={(e) => setFx(i, { source: e.target.value })}
+                            />
+                          </label>
+                          <button
+                            className="secondary small"
+                            aria-label={`Quitar tipo de cambio ${f.fromCurrency}`}
+                            onClick={() => set({ fxRates: draft.fxRates.filter((_, j) => j !== i) })}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                      {draft.saleCurrency !== 'MXN' && (
+                        <label className="fx-mxn">
+                          Tipo de cambio a MXN (aproximado)
+                          <input
+                            inputMode="decimal"
+                            value={draft.mxnRate ?? ''}
+                            placeholder="20.39"
+                            onChange={(e) => set({ mxnRate: e.target.value })}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </section>
+                </fieldset>
+              </LockedFold>
+              {editable && sheet}
+            </div>
+
+            <div {...tabProps('conceptos')}>
+              <section className="card compact" aria-labelledby="datos-solicitud">
+                <div className="section-head">
+                  <h2 id="datos-solicitud">Datos de la solicitud</h2>
+                  {req && <Link href={`/solicitudes/${req.id}`}>Ver o editar en la solicitud</Link>}
+                </div>
+                {req && <RequestDataTabs r={req} />}
+              </section>
+              {editable && req && (
+                <QuickLoad
+                  draft={draft}
+                  set={set}
+                  officeId={req.office.id}
+                  suppliers={suppliers}
+                  onMargin={(rate) => {
+                    setMarginPct(toPct(rate));
+                    setByPrice(false);
                   }}
-                >
-                  Guardar como plantilla
-                </button>
+                  onNotice={setNotice}
+                />
               )}
-            </span>
+              {editable && (
+                <NewConcept
+                  draft={draft}
+                  set={set}
+                  catalog={catalog}
+                  tripDays={tripDays}
+                  canSaveToCatalog={!!me?.roles.some((r) => r.role === 'SYSTEM_ADMIN')}
+                  onCatalog={(c) => setCatalog([...catalog, c])}
+                  onNotice={setNotice}
+                />
+              )}
+            </div>
+
+            <div {...tabProps('propuesta')}>
+              <fieldset disabled={!editable} className="editor">
+                <ProposalContent draft={draft} set={set} city={req?.city ?? ''} />
+              </fieldset>
+            </div>
           </div>
 
-          {/* Will (2026-12-01): one step at a time; the next one is the only thing open. */}
-          <ol className="flow-steps" aria-label="Pasos">
-            <li className={isAuthorized(q.status) ? 'done' : 'on'}>
-              {isAuthorized(q.status)
-                ? `✓ Autorizada${approval ? ` · ${approval.reviewer} · ${fmtDateTime(approval.at)}` : ''}`
-                : `1 · Autorización · ${QUOTE_STATUS_LABEL[q.status]}`}
-            </li>
-            <li className={q.status === 'APPROVED' ? 'on' : q.deliveries.length > 0 ? 'done' : ''}>
-              {q.deliveries.length > 0 ? '✓ Enviada al colegio' : '2 · Enviar al colegio'}
-            </li>
-            <li className={q.status === 'SENT' ? 'on' : ''}>3 · Vendida o perdida</li>
-          </ol>
+          <div className="ficha flow">
+            <section className="card" aria-labelledby="autorizacion">
+              <div className="flow-head">
+                <h2 id="autorizacion">
+                  {!isAuthorized(q.status)
+                    ? 'Autorización'
+                    : q.status === 'APPROVED'
+                      ? 'Enviar al colegio'
+                      : 'Envío al colegio'}
+                </h2>
+                <span className="row">
+                  <Link className="button secondary" href={`/cotizaciones/${q.id}/propuesta`}>
+                    {isAuthorized(q.status) ? 'Ver propuesta para compartir' : 'Vista previa de la propuesta'}
+                  </Link>
+                  {correcting && (
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        const comment = window.prompt('Comentario para el cotizador (obligatorio):')?.trim();
+                        if (comment) void act('return', { comment });
+                      }}
+                    >
+                      Devolver al cotizador
+                    </button>
+                  )}
+                  {approver && q.status === 'APPROVED' && (
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        const comment = window
+                          .prompt(
+                            'Motivo para revocar la aprobación (obligatorio). Así podrás aprobar otro escenario:',
+                          )
+                          ?.trim();
+                        if (comment) void act('revoke', { comment });
+                      }}
+                    >
+                      Revocar aprobación
+                    </button>
+                  )}
+                  {works && (
+                    <button
+                      className="secondary"
+                      onClick={async () => {
+                        const name = window.prompt('Nombre de la plantilla:', q.scenarioName)?.trim();
+                        if (!name) return;
+                        setError(null);
+                        try {
+                          await api(`/quotes/${q.id}/template`, { method: 'POST', body: { name } });
+                          setNotice(`Plantilla "${name}" guardada para la oficina`);
+                        } catch (e) {
+                          setError(errorText(e));
+                        }
+                      }}
+                    >
+                      Guardar como plantilla
+                    </button>
+                  )}
+                </span>
+              </div>
 
-          {!isAuthorized(q.status) && (
-            <>
-              {pickedElsewhere && ['DRAFT', 'RETURNED', 'IN_REVIEW'].includes(q.status) && (
+              {/* Will (2026-12-01): one step at a time; the next one is the only thing open. */}
+              <ol className="flow-steps" aria-label="Pasos">
+                <li className={isAuthorized(q.status) ? 'done' : 'on'}>
+                  {isAuthorized(q.status)
+                    ? `✓ Autorizada${approval ? ` · ${approval.reviewer} · ${fmtDateTime(approval.at)}` : ''}`
+                    : `1 · Autorización · ${QUOTE_STATUS_LABEL[q.status]}`}
+                </li>
+                <li className={q.status === 'APPROVED' ? 'on' : q.deliveries.length > 0 ? 'done' : ''}>
+                  {q.deliveries.length > 0 ? '✓ Enviada al colegio' : '2 · Enviar al colegio'}
+                </li>
+                <li className={q.status === 'SENT' ? 'on' : ''}>3 · Vendida o perdida</li>
+              </ol>
+
+              {!isAuthorized(q.status) && (
+                <>
+                  {pickedElsewhere && ['DRAFT', 'RETURNED', 'IN_REVIEW'].includes(q.status) && (
+                    <p className="legend" role="status">
+                      Ya está aprobado el escenario «{pickedElsewhere.name}». Solo puede haber uno por
+                      solicitud: este no se puede enviar a autorización ni autorizar mientras aquel siga
+                      aprobado.
+                    </p>
+                  )}
+                  <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} open={q.status === 'RETURNED'} />
+                  <p className="muted">
+                    El envío al colegio se habilita cuando el escenario esté aprobado. Usa el botón de la
+                    franja de autorización, arriba.
+                  </p>
+                </>
+              )}
+
+              {!accepted && (
                 <p className="legend" role="status">
-                  Ya está aprobado el escenario «{pickedElsewhere.name}». Solo puede haber uno por solicitud:
-                  este no se puede enviar a autorización ni autorizar mientras aquel siga aprobado.
+                  <LineIcon name="lock" size={14} /> <b>Enviar al colegio</b> se habilita cuando{' '}
+                  {requester?.name ?? 'quien la solicitó'} (quien solicitó) acepte la cotización.
                 </p>
               )}
-              <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} open={q.status === 'RETURNED'} />
-              <p className="muted">
-                El envío al colegio se habilita cuando el escenario esté aprobado. Usa el botón de la franja
-                de autorización, arriba.
-              </p>
-            </>
-          )}
 
-          {!accepted && (
+              {q.status === 'APPROVED' &&
+                accepted &&
+                (works ? (
+                  <form
+                    key={manualSend ? 'manual' : 'email'}
+                    className="send-box"
+                    aria-labelledby="send-title"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      const message = String(f.get('message') ?? '').trim() || undefined;
+                      void act(
+                        'send',
+                        manualSend
+                          ? {
+                              recipients: String(f.get('recipients')).trim(),
+                              channel: f.get('channel'),
+                              sentOn: f.get('sentOn'),
+                              notes: String(f.get('notes') ?? '').trim() || undefined,
+                            }
+                          : {
+                              recipients: String(f.get('recipients')).trim(),
+                              channel: 'EMAIL',
+                              sentOn: today(),
+                              emailClient: true,
+                              message,
+                            },
+                      );
+                    }}
+                  >
+                    <h3 id="send-title">
+                      {manualSend ? 'Registrar un envío que ya hiciste' : 'Mandar la propuesta por correo'}
+                    </h3>
+                    <p className="muted">
+                      {manualSend
+                        ? 'Solo queda anotado en el expediente; el cotizador no manda nada.'
+                        : 'El colegio recibe un correo con la liga a la propuesta (sin costos internos), vigente 30 días.'}
+                    </p>
+                    {manualSend ? (
+                      <div className="send-form">
+                        <label>
+                          Enviada a
+                          <input
+                            name="recipients"
+                            required
+                            maxLength={500}
+                            defaultValue={req?.contactEmail ?? ''}
+                            placeholder="correo o nombre del contacto"
+                          />
+                        </label>
+                        <label>
+                          Medio
+                          <select name="channel" defaultValue="WHATSAPP">
+                            {Object.entries(CHANNEL_LABEL).map(([v, label]) => (
+                              <option key={v} value={v}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Fecha de envío
+                          <input name="sentOn" type="date" required defaultValue={today()} />
+                        </label>
+                        <label>
+                          Notas
+                          <input name="notes" maxLength={2000} />
+                        </label>
+                      </div>
+                    ) : (
+                      <div className="send-form two">
+                        <label>
+                          Correo del colegio
+                          <input
+                            name="recipients"
+                            required
+                            maxLength={500}
+                            defaultValue={req?.contactEmail ?? ''}
+                            placeholder="uno o varios, separados por coma"
+                          />
+                        </label>
+                        <label>
+                          Mensaje (opcional)
+                          <input name="message" maxLength={2000} />
+                        </label>
+                      </div>
+                    )}
+                    <p className="row">
+                      <button>{manualSend ? 'Registrar envío al cliente' : 'Enviar al colegio'}</button>
+                      <span className="muted">
+                        {manualSend ? '¿Mejor por correo? ' : '¿Ya la mandaste por WhatsApp o en persona? '}
+                        <button type="button" className="link" onClick={() => setManualSend(!manualSend)}>
+                          {manualSend ? 'Mandarla desde el cotizador' : 'Solo registrar el envío'}
+                        </button>
+                      </span>
+                    </p>
+                  </form>
+                ) : (
+                  <p className="muted">Solo el cotizador asignado o un administrador registra el envío.</p>
+                ))}
+
+              {isAuthorized(q.status) && (canShare || q.deliveries.length > 0) && (
+                <details className="flow-fold">
+                  <summary>
+                    <strong>Liga para compartir</strong>
+                    <span className="muted"> · para mandarla tú por WhatsApp u otro medio</span>
+                  </summary>
+                  <ShareLinks quoteId={q.id} canShare={canShare} canRevoke={works} />
+                </details>
+              )}
+              {q.reviews.length > 0 && (
+                <details className="flow-fold" id="historial">
+                  <summary>
+                    <strong>Historial de autorización</strong>
+                    <span className="muted">
+                      {' · '}
+                      {q.reviews.length} {q.reviews.length === 1 ? 'movimiento' : 'movimientos'}
+                    </span>
+                  </summary>
+                  {isAuthorized(q.status) && <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />}
+                  <ol className="timeline">
+                    {q.reviews.map((r, i) => (
+                      <li key={i}>
+                        {reviewVerb(r)} · {r.reviewer} <span className="muted">{fmtDateTime(r.at)}</span>
+                        {r.comment && <p style={{ margin: '4px 0 0' }}>{r.comment}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+              <details className="flow-fold" open={q.status === 'SENT' || undefined}>
+                <summary>
+                  <strong>Expediente</strong>
+                  <span className="muted">
+                    {' · '}
+                    {q.deliveries.length === 0
+                      ? 'aún sin envíos'
+                      : `${q.deliveries.length} ${q.deliveries.length === 1 ? 'envío' : 'envíos'}`}
+                  </span>
+                </summary>
+                <p className="muted">Todo lo que se mandó al colegio con esta versión.</p>
+                {q.deliveries.length > 0 && (
+                  <ul>
+                    {q.deliveries.map((d, i) => (
+                      <li key={i}>
+                        Enviada el {fmtDate(d.sentOn)} por {CHANNEL_LABEL[d.channel]} a {d.recipients} ·{' '}
+                        {d.sentBy}
+                        {d.notes && <span className="muted"> · {d.notes}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {req && (
+                  <RequestFiles
+                    requestId={req.id}
+                    versionId={q.id}
+                    canUpload={req.status !== 'CANCELLED' && can(me, req.office.id, 'canEdit')}
+                    canDeleteAny={can(me, req.office.id, 'canDelete')}
+                    meId={me?.id}
+                  />
+                )}
+              </details>
+            </section>
+          </div>
+        </div>
+        <aside className="quote-rail" aria-label="Precio y autorización">
+          <TotalsBar
+            p={live}
+            currency={draft.saleCurrency}
+            dirty={dirty}
+            saving={saving}
+            error={error}
+            onSave={editable ? () => void save() : undefined}
+          />
+
+          {authStrip}
+          {!isAuthorized(q.status) && (
             <p className="legend" role="status">
-              🔒 <b>Enviar al colegio</b> se habilita cuando {requester?.name ?? 'quien la solicitó'} (quien
-              solicitó) acepte la cotización.
+              <strong>{PENDING_LEGEND}</strong>
+              <span>La propuesta no se puede enviar ni descargar hasta que se apruebe.</span>
             </p>
           )}
-
-          {q.status === 'APPROVED' &&
-            accepted &&
-            (works ? (
-              <form
-                key={manualSend ? 'manual' : 'email'}
-                className="send-box"
-                aria-labelledby="send-title"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  const message = String(f.get('message') ?? '').trim() || undefined;
-                  void act(
-                    'send',
-                    manualSend
-                      ? {
-                          recipients: String(f.get('recipients')).trim(),
-                          channel: f.get('channel'),
-                          sentOn: f.get('sentOn'),
-                          notes: String(f.get('notes') ?? '').trim() || undefined,
-                        }
-                      : {
-                          recipients: String(f.get('recipients')).trim(),
-                          channel: 'EMAIL',
-                          sentOn: today(),
-                          emailClient: true,
-                          message,
-                        },
-                  );
-                }}
-              >
-                <h3 id="send-title">
-                  {manualSend ? 'Registrar un envío que ya hiciste' : 'Mandar la propuesta por correo'}
-                </h3>
-                <p className="muted">
-                  {manualSend
-                    ? 'Solo queda anotado en el expediente; el cotizador no manda nada.'
-                    : 'El colegio recibe un correo con la liga a la propuesta (sin costos internos), vigente 30 días.'}
-                </p>
-                {manualSend ? (
-                  <div className="send-form">
-                    <label>
-                      Enviada a
-                      <input
-                        name="recipients"
-                        required
-                        maxLength={500}
-                        defaultValue={req?.contactEmail ?? ''}
-                        placeholder="correo o nombre del contacto"
-                      />
-                    </label>
-                    <label>
-                      Medio
-                      <select name="channel" defaultValue="WHATSAPP">
-                        {Object.entries(CHANNEL_LABEL).map(([v, label]) => (
-                          <option key={v} value={v}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Fecha de envío
-                      <input name="sentOn" type="date" required defaultValue={today()} />
-                    </label>
-                    <label>
-                      Notas
-                      <input name="notes" maxLength={2000} />
-                    </label>
-                  </div>
-                ) : (
-                  <div className="send-form two">
-                    <label>
-                      Correo del colegio
-                      <input
-                        name="recipients"
-                        required
-                        maxLength={500}
-                        defaultValue={req?.contactEmail ?? ''}
-                        placeholder="uno o varios, separados por coma"
-                      />
-                    </label>
-                    <label>
-                      Mensaje (opcional)
-                      <input name="message" maxLength={2000} />
-                    </label>
-                  </div>
-                )}
-                <p className="row">
-                  <button>{manualSend ? 'Registrar envío al cliente' : 'Enviar al colegio'}</button>
-                  <span className="muted">
-                    {manualSend ? '¿Mejor por correo? ' : '¿Ya la mandaste por WhatsApp o en persona? '}
-                    <button type="button" className="link" onClick={() => setManualSend(!manualSend)}>
-                      {manualSend ? 'Mandarla desde el cotizador' : 'Solo registrar el envío'}
-                    </button>
-                  </span>
-                </p>
-              </form>
-            ) : (
-              <p className="muted">Solo el cotizador asignado o un administrador registra el envío.</p>
-            ))}
-
-          {isAuthorized(q.status) && (canShare || q.deliveries.length > 0) && (
-            <details className="flow-fold">
-              <summary>
-                <strong>Liga para compartir</strong>
-                <span className="muted"> · para mandarla tú por WhatsApp u otro medio</span>
-              </summary>
-              <ShareLinks quoteId={q.id} canShare={canShare} canRevoke={works} />
-            </details>
-          )}
-          {q.reviews.length > 0 && (
-            <details className="flow-fold" id="historial">
-              <summary>
-                <strong>Historial de autorización</strong>
-                <span className="muted">
-                  {' · '}
-                  {q.reviews.length} {q.reviews.length === 1 ? 'movimiento' : 'movimientos'}
-                </span>
-              </summary>
-              {isAuthorized(q.status) && <VersionChanges quoteId={q.id} rowVersion={q.rowVersion} />}
-              <ol className="timeline">
-                {q.reviews.map((r, i) => (
-                  <li key={i}>
-                    {reviewVerb(r)} · {r.reviewer} <span className="muted">{fmtDateTime(r.at)}</span>
-                    {r.comment && <p style={{ margin: '4px 0 0' }}>{r.comment}</p>}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          )}
-          <details className="flow-fold" open={q.status === 'SENT' || undefined}>
-            <summary>
-              <strong>Expediente</strong>
-              <span className="muted">
-                {' · '}
-                {q.deliveries.length === 0
-                  ? 'aún sin envíos'
-                  : `${q.deliveries.length} ${q.deliveries.length === 1 ? 'envío' : 'envíos'}`}
-              </span>
-            </summary>
-            <p className="muted">Todo lo que se mandó al colegio con esta versión.</p>
-            {q.deliveries.length > 0 && (
-              <ul>
-                {q.deliveries.map((d, i) => (
-                  <li key={i}>
-                    Enviada el {fmtDate(d.sentOn)} por {CHANNEL_LABEL[d.channel]} a {d.recipients} ·{' '}
-                    {d.sentBy}
-                    {d.notes && <span className="muted"> · {d.notes}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {req && (
-              <RequestFiles
-                requestId={req.id}
-                versionId={q.id}
-                canUpload={req.status !== 'CANCELLED' && can(me, req.office.id, 'canEdit')}
-                canDeleteAny={can(me, req.office.id, 'canDelete')}
-                meId={me?.id}
-              />
-            )}
-          </details>
-        </section>
+        </aside>
       </div>
     </>
   );

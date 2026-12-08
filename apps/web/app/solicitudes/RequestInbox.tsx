@@ -1,5 +1,6 @@
 'use client';
 
+import { LineIcon, type LineIconName } from '../LineIcon';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -419,28 +420,28 @@ function RowWho({ r }: { r: Row }) {
 type Manage = ((run: typeof archiveRequest) => Promise<void>) | null;
 
 /** Filas show each action as a small icon; the name stays as aria-label and tooltip. */
-const label = (icons: boolean | undefined, icon: string, text: string) =>
-  icons ? { children: icon, 'aria-label': text, title: text } : { children: text };
+const label = (icons: boolean | undefined, icon: LineIconName, text: string) =>
+  icons ? { children: <LineIcon name={icon} />, 'aria-label': text, title: text } : { children: text };
 
 function Actions({ r, quotes, manage, icons }: { r: Row; quotes: boolean; manage: Manage; icons?: boolean }) {
-  const L = (icon: string, text: string) => label(icons, icon, text);
+  const L = (icon: LineIconName, text: string) => label(icons, icon, text);
   if (r.archivedAt)
     return (
       <span className="row" style={{ gap: 6, alignItems: 'center' }}>
-        <Link className="button secondary req-act" href={`/solicitudes/${r.id}`} {...L('👁', 'Ver')} />
+        <Link className="button secondary req-act" href={`/solicitudes/${r.id}`} {...L('eye', 'Ver')} />
         {manage && (
           <>
             <button
               type="button"
               className="secondary req-act"
               onClick={() => manage(unarchiveRequest)}
-              {...L('↺', 'Desarchivar')}
+              {...L('undo', 'Desarchivar')}
             />
             <button
               type="button"
               className="danger req-act"
               onClick={() => manage(purgeRequest)}
-              {...L('🗑', 'Borrar')}
+              {...L('trash', 'Borrar')}
             />
           </>
         )}
@@ -450,26 +451,30 @@ function Actions({ r, quotes, manage, icons }: { r: Row; quotes: boolean; manage
   return (
     <span className="row" style={{ gap: 6, alignItems: 'center' }}>
       {quotes && open && (
-        <Link className="button req-act" href={`/solicitudes/${r.id}#escenarios`} {...L('✎', 'Cotizar')} />
+        <Link
+          className={`button req-act${icons ? ' secondary' : ''}`}
+          href={`/solicitudes/${r.id}#escenarios`}
+          {...L('pencil', 'Cotizar')}
+        />
       )}
       {r.scenarios > 1 && (
         <Link
           className="button secondary req-act"
           href={`/solicitudes/${r.id}#escenarios`}
-          {...L('⇄', 'Comparar')}
+          {...L('columns', 'Comparar')}
         />
       )}
       <Link
         className={`button req-act${icons ? ' secondary' : ''}`}
         href={`/solicitudes/${r.id}#archivos`}
-        {...L('📁', 'Expediente')}
+        {...L('folder', 'Expediente')}
       />
       {manage && (
         <button
           type="button"
           className="secondary req-act"
           onClick={() => manage(archiveRequest)}
-          {...L('⌫', 'Archivar')}
+          {...L('archive', 'Archivar')}
         />
       )}
     </span>
