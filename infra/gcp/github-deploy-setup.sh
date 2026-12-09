@@ -16,7 +16,8 @@ PN="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
 SA="$SA_NAME@$PROJECT_ID.iam.gserviceaccount.com"
 
 echo "== APIs"
-gcloud services enable iamcredentials.googleapis.com sts.googleapis.com iam.googleapis.com
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com iam.googleapis.com \
+  cloudresourcemanager.googleapis.com # deploy.sh usa `gcloud projects describe`
 
 echo "== Cuenta de servicio $SA"
 if ! exists gcloud iam service-accounts describe "$SA"; then
