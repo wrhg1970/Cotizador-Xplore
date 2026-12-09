@@ -4848,3 +4848,129 @@ article.proposal .pv-footer {
   background: #ec6206;
   border-radius: 50%;
 }
+
+/* Solicitudes > Tarjetas, opción B1 (Will, 2026-12-09): stage chip by the folio in its own colour,
+   actions as quiet links on one line, Archivar as an icon at the end. */
+.badge.step-1 {
+  background: var(--step-1-bg);
+  color: var(--step-1);
+}
+.badge.step-2 {
+  background: var(--step-2-bg);
+  color: var(--step-2);
+}
+.badge.step-3 {
+  background: var(--step-3-bg);
+  color: var(--step-3);
+}
+.badge.step-4 {
+  background: var(--step-4-bg);
+  color: var(--step-4);
+}
+.badge.step-5 {
+  background: var(--step-5-bg);
+  color: var(--step-5);
+}
+.badge.step-6 {
+  background: var(--step-6-bg);
+  color: var(--step-6);
+}
+:root {
+  --step-1: #3d4e66;
+  --step-1-bg: #eef2f7;
+  --step-2: #92400e;
+  --step-2-bg: #fef3c7;
+  --step-3: #11683f;
+  --step-3-bg: #dcfce7;
+  --step-4: #00457f;
+  --step-4-bg: #dbeafe;
+  --step-5: #ffffff;
+  --step-5-bg: #11683f;
+  --step-6: #b42318;
+  --step-6-bg: #fee4e2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --step-1: #c9d4e3;
+    --step-1-bg: rgba(201, 212, 227, 0.14);
+    --step-2: #fcd34d;
+    --step-2-bg: rgba(252, 211, 77, 0.14);
+    --step-3: #86efac;
+    --step-3-bg: rgba(134, 239, 172, 0.14);
+    --step-4: #93c5fd;
+    --step-4-bg: rgba(147, 197, 253, 0.16);
+    --step-5: #0c1626;
+    --step-5-bg: #86efac;
+    --step-6: #fca5a5;
+    --step-6-bg: rgba(252, 165, 165, 0.14);
+  }
+}
+.req-stage .badge[class*='step-'] {
+  font-weight: 500;
+}
+.req-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.req-card-top .badge {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.req-card .foot {
+  flex-direction: row;
+  align-items: center;
+}
+.req-card .foot > .row {
+  width: 100%;
+  flex-wrap: nowrap;
+  gap: 14px !important;
+}
+.req-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.req-link .li {
+  margin: 0;
+}
+.req-link.req-link:hover {
+  text-decoration: underline;
+  background: none;
+  border-color: transparent;
+}
+/* Beat the filled-button hover for the <button> links (Archivar, Desarchivar, Borrar). */
+button.req-link:not(:disabled):hover {
+  color: var(--ink);
+}
+button.req-link.danger:not(:disabled):hover {
+  color: var(--danger);
+}
+button.req-link.end:not(:disabled):hover {
+  color: var(--text);
+}
+.req-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.req-link.main {
+  color: var(--accent);
+}
+.req-link.danger {
+  color: var(--danger);
+}
+.req-link.end {
+  margin-left: auto;
+  color: var(--muted);
+}
