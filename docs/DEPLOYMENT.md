@@ -108,6 +108,22 @@ PROJECT_ID=<id-del-proyecto> ALLOWED_GOOGLE_DOMAINS=estudiantesembajadores.com \
 - Las variables `SEED_*` son opcionales; solo hacen falta la primera vez.
 - Al final imprime la URL y la URI de redirección que hay que registrar en el cliente OAuth. El dominio propio se mapea a producción (ver abajo).
 
+## Despliegue desde GitHub Actions
+
+`.github/workflows/deploy.yml` despliega sin llaves JSON (Workload Identity Federation):
+
+- **Staging**: solo cuando CI pasa en `main` (después de cada merge).
+- **Producción**: Actions → Desplegar → Run workflow (rama `main`). Pide aprobación del ambiente `production` y despliega exactamente el commit que está vivo en staging.
+
+Corre `deploy.sh` con `APP_ONLY=1`: construye, migra, despliega y actualiza la tarea diaria, pero no toca APIs, Cloud SQL, cuentas ni permisos. Para eso (o para guardar un secreto nuevo como `BANXICO=1`) se sigue corriendo a mano en Cloud Shell.
+
+Preparación, una sola vez:
+
+1. En Cloud Shell, con una cuenta Owner: `bash infra/gcp/github-deploy-setup.sh`. Crea la cuenta `cotizador-deploy` con lo mínimo y el proveedor `github/github-oidc`, que solo acepta la rama `main` de este repositorio.
+2. En GitHub → Settings → Environments: crear `staging` y `production`; en `production` marcar "Required reviewers" con quien aprueba los pases a producción.
+
+Los logs de Actions son públicos si el repositorio es público: el script no imprime secretos, pero sí URLs y nombres de recursos.
+
 ## Respaldos
 `deploy.sh` deja la instancia de Cloud SQL con respaldo diario (08:00 UTC) guardado 30 días, recuperación a un punto en el tiempo de 7 días y protección contra borrado. Staging y producción comparten instancia, así que el mismo respaldo cubre ambas bases. Para restaurar: Cloud SQL → instancia `cotizador-db` → Respaldos → Restaurar (o "Clonar a un punto en el tiempo" para recuperar sin tocar la instancia viva). Los respaldos se borran si se elimina la instancia; la protección contra borrado lo evita.
 
