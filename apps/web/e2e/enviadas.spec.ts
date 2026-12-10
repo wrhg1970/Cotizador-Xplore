@@ -57,9 +57,7 @@ test('sent proposals trace one row per delivery with recipient, channel and outc
   await ctx.addCookies([advisor.cookie]);
   const page = await ctx.newPage();
   await page.goto('/enviadas');
-  await expect(
-    page.getByRole('heading', { name: 'Propuestas enviadas', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Propuestas enviadas', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: new RegExp(req.folio) });
   await expect(row).toContainText('Colegio Altamira — Inmersión Académica Boston & MIT');
   await expect(row).toContainText('v1 (3 esc.)');
