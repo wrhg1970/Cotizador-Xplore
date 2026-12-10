@@ -6,7 +6,8 @@ import { api, errorText } from '../lib/api';
 import { fmtDate } from '../lib/types';
 import { canExportXlsx, useMe } from '../lib/useMe';
 import { DEFAULT_OFFICE_VIEW, OfficeFilter, visibleOffices } from '../OfficeFilter';
-import { type CohortRow, Panel } from './Panel';
+import { FichaTabs } from '../Ficha';
+import { type CohortRow, DX_TABS, type DxTab, Panel } from './Panel';
 
 interface Bucket {
   requests: number;
@@ -74,6 +75,7 @@ export default function ExecutivePage() {
   const [data, setData] = useState<Executive | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [officeView, setOfficeView] = useState(DEFAULT_OFFICE_VIEW);
+  const [tab, setTab] = useState<DxTab>('resumen');
 
   useEffect(() => {
     api<Office[]>('/offices').then(setOffices, () => undefined);
@@ -120,7 +122,7 @@ export default function ExecutivePage() {
         <div>
           <h1 style={{ marginBottom: 4 }}>Dashboard ejecutivo</h1>
           <p className="muted" style={{ margin: 0 }}>
-            Panel comercial y financiero · solicitudes creadas en el periodo, sin borradores
+            Panel comercial y financiero de las solicitudes creadas en el periodo, sin borradores
           </p>
         </div>
         <Link className="button" href="/solicitudes/nueva">
@@ -184,37 +186,40 @@ export default function ExecutivePage() {
       )}
       {data && t && (
         <>
-          <Panel rows={data.requests} to={data.period.to} />
-          <div className="dx-two">
-            <div className="card stage">
-              <div className="eyebrow">Monto vendido (precio al cliente)</div>
-              <div className="count">{amounts(t.wonAmount)}</div>
-              <div className="muted">
-                {t.won} vendidas · {t.wonStudents} alumnos. Cada moneda por separado; no se convierten tipos
-                de cambio.
+          <FichaTabs tabs={DX_TABS} tab={tab} onTab={setTab} label="Secciones del dashboard" />
+          <Panel rows={data.requests} to={data.period.to} tab={tab} onTab={setTab} />
+          {tab === 'tendencia' && (
+            <div className="dx-two">
+              <div className="card stage">
+                <div className="eyebrow">Monto vendido (precio al cliente)</div>
+                <div className="count">{amounts(t.wonAmount)}</div>
+                <div className="muted">
+                  {t.won} vendidas · {t.wonStudents} alumnos. Cada moneda por separado; no se convierten tipos
+                  de cambio.
+                </div>
               </div>
+              <section className="card" aria-labelledby="salidas">
+                <h2 id="salidas" style={{ marginTop: 0 }}>
+                  Salidas vendidas en 60 días
+                </h2>
+                {data.upcoming.length === 0 ? (
+                  <p className="muted">Ninguna.</p>
+                ) : (
+                  <ol className="timeline">
+                    {data.upcoming.map((u) => (
+                      <li key={u.id}>
+                        <strong>{fmtDate(u.departureDate)}</strong> ·{' '}
+                        <Link href={`/solicitudes/${u.id}`}>{u.folio}</Link> · {u.groupName} · {u.officeCode}{' '}
+                        · {u.participants} alum. + {u.chaperones} chap.
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
             </div>
-            <section className="card" aria-labelledby="salidas">
-              <h2 id="salidas" style={{ marginTop: 0 }}>
-                Salidas vendidas en 60 días
-              </h2>
-              {data.upcoming.length === 0 ? (
-                <p className="muted">Ninguna.</p>
-              ) : (
-                <ol className="timeline">
-                  {data.upcoming.map((u) => (
-                    <li key={u.id}>
-                      <strong>{fmtDate(u.departureDate)}</strong> ·{' '}
-                      <Link href={`/solicitudes/${u.id}`}>{u.folio}</Link> · {u.groupName} · {u.officeCode} ·{' '}
-                      {u.participants} alum. + {u.chaperones} chap.
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </section>
-          </div>
+          )}
 
-          {data.goals.offices.length > 0 && (
+          {tab === 'oficinas' && data.goals.offices.length > 0 && (
             <section className="card" aria-labelledby="metas" style={{ marginTop: 16 }}>
               <OfficeFilter
                 id="metas"
@@ -273,46 +278,48 @@ export default function ExecutivePage() {
             </section>
           )}
 
-          <section className="card" aria-labelledby="por-oficina" style={{ marginTop: 16 }}>
-            <OfficeFilter
-              id="por-oficina"
-              title="Por oficina"
-              offices={data.byOffice}
-              value={officeView}
-              onChange={setOfficeView}
-            />
-            <div className="table-wrap">
-              <table className="office-table">
-                <thead>
-                  <tr>
-                    <th>Oficina</th>
-                    <th className="num">Solicitudes</th>
-                    <th className="num">Abiertas</th>
-                    <th className="num">Vendidas</th>
-                    <th className="num">Perdidas</th>
-                    <th className="num">Conversión</th>
-                    <th>Monto vendido</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownOffices.length === 0 && noOffices}
-                  {shownOffices.map((o) => (
-                    <tr key={o.id}>
-                      <th scope="row">
-                        <span className="ofc-code">{o.code}</span> {o.name}
-                      </th>
-                      <td className="num">{o.requests}</td>
-                      <td className={o.open ? 'num' : 'num zero'}>{o.open}</td>
-                      <td className={o.won ? 'num' : 'num zero'}>{o.won}</td>
-                      <td className={o.lost ? 'num' : 'num zero'}>{o.lost}</td>
-                      <td className="num">{pct(o.conversion)}</td>
-                      <td>{amounts(o.wonAmount)}</td>
+          {tab === 'oficinas' && (
+            <section className="card" aria-labelledby="por-oficina" style={{ marginTop: 16 }}>
+              <OfficeFilter
+                id="por-oficina"
+                title="Por oficina"
+                offices={data.byOffice}
+                value={officeView}
+                onChange={setOfficeView}
+              />
+              <div className="table-wrap">
+                <table className="office-table">
+                  <thead>
+                    <tr>
+                      <th>Oficina</th>
+                      <th className="num">Solicitudes</th>
+                      <th className="num">Abiertas</th>
+                      <th className="num">Vendidas</th>
+                      <th className="num">Perdidas</th>
+                      <th className="num">Conversión</th>
+                      <th>Monto vendido</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                  </thead>
+                  <tbody>
+                    {shownOffices.length === 0 && noOffices}
+                    {shownOffices.map((o) => (
+                      <tr key={o.id}>
+                        <th scope="row">
+                          <span className="ofc-code">{o.code}</span> {o.name}
+                        </th>
+                        <td className="num">{o.requests}</td>
+                        <td className={o.open ? 'num' : 'num zero'}>{o.open}</td>
+                        <td className={o.won ? 'num' : 'num zero'}>{o.won}</td>
+                        <td className={o.lost ? 'num' : 'num zero'}>{o.lost}</td>
+                        <td className="num">{pct(o.conversion)}</td>
+                        <td>{amounts(o.wonAmount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
     </>

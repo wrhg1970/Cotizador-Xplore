@@ -57,9 +57,7 @@ test('sent proposals trace one row per delivery with recipient, channel and outc
   await ctx.addCookies([advisor.cookie]);
   const page = await ctx.newPage();
   await page.goto('/enviadas');
-  await expect(
-    page.getByRole('heading', { name: 'Control de propuestas enviadas y aceptaciones' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Propuestas enviadas', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: new RegExp(req.folio) });
   await expect(row).toContainText('Colegio Altamira — Inmersión Académica Boston & MIT');
   await expect(row).toContainText('v1 (3 esc.)');
@@ -69,7 +67,7 @@ test('sent proposals trace one row per delivery with recipient, channel and outc
   await expect(row).toContainText('En revisión con escuela');
   await page.getByRole('button', { name: 'Tarjetas comprimidas' }).click();
   await expect(page.getByRole('article', { name: req.folio })).toContainText('v1 (3 esc.)');
-  await page.getByRole('article', { name: req.folio }).getByRole('link', { name: 'Ver detalle →' }).click();
+  await page.getByRole('article', { name: req.folio }).getByRole('link', { name: 'Ver detalle' }).click();
   await expect(page).toHaveURL(new RegExp(`/solicitudes/${req.id}`));
   await ctx.close();
 });

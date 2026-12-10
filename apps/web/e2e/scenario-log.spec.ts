@@ -51,7 +51,7 @@ test('the Escenarios tab shows the log beside the comparison', async ({ browser 
   await log.getByRole('button', { name: 'Opcion 2', exact: true }).click();
   await expect(log.getByText('El colegio pide una opción sin chaperones.')).toHaveCount(0);
   await expect(log.getByRole('listitem').first()).toContainText('Opcion 2');
-  await log.getByRole('link', { name: 'Ver completa →' }).click();
+  await log.getByRole('link', { name: 'Ver completa' }).click();
   await expect(page.getByRole('tab', { name: /Bitácora/ })).toHaveAttribute('aria-selected', 'true');
   await expect(
     page.getByRole('tabpanel').getByText('El colegio pide una opción sin chaperones.'),

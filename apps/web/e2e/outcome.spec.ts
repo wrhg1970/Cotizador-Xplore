@@ -43,9 +43,9 @@ test('the quoter records which sent proposal the client accepted', async ({ brow
   const page = await ctx.newPage();
   await page.goto('/inicio');
   await page
-    .getByRole('article')
+    .getByRole('row')
     .filter({ hasText: req.folio })
-    .getByRole('link', { name: 'Registrar respuesta del colegio →' })
+    .getByRole('link', { name: 'Registrar respuesta del colegio' })
     .click();
   await expect(page.getByLabel('Propuesta vendida')).toHaveValue(/.+/);
   await page.getByRole('button', { name: 'Vendida' }).click();

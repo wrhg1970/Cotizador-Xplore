@@ -1,4 +1,4 @@
-/* Three-step request wizard (V2 model): navy header, step tabs, compact grid, sticky action bar. */
+/* Three-step request wizard (V2 model): plain header, step tabs, compact grid, sticky action bar. */
 .wizard {
   background: var(--surface);
   border-radius: var(--radius);
@@ -6,22 +6,18 @@
 }
 
 .head {
-  /* Fixed brand navy in both themes, like the totals bar. */
-  background: #00457f;
-  color: #ffffff;
-  padding: 18px 24px 16px;
+  padding: 18px 24px 12px;
+  border-bottom: 1px solid var(--border);
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .head h1 {
-  font-size: 1.45rem;
+  font-size: var(--fs-h1);
   margin: 0 0 4px;
-  color: inherit;
 }
 .head p {
   margin: 0;
   font-size: 0.85rem;
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  opacity: 0.9;
+  color: var(--muted);
 }
 
 .tabs {
@@ -41,9 +37,6 @@
   text-align: left;
   padding: 12px 20px;
   min-height: 48px;
-}
-.tab b {
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
 .tab:hover {
   color: var(--text);
@@ -189,7 +182,7 @@
   text-align: right;
 }
 .mono {
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 .facts {
   display: grid;

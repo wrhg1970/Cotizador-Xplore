@@ -88,7 +88,7 @@ export function ScenarioLog({
         <h3 id="esc-log">
           Bitácora <small className="muted">últimos movimientos</small>
         </h3>
-        <a href="#bitacora">Ver completa →</a>
+        <a href="#bitacora">Ver completa</a>
       </div>
       <div className="esc-log-chips" role="group" aria-label="Filtrar bitácora">
         {['', ...items.map((s) => s.name), 'Solicitud'].map((f) => (
@@ -113,7 +113,11 @@ export function ScenarioLog({
               <time className="muted">{shortFmt.format(new Date(r.at))}</time>
               <div>
                 <span className="esc-log-tag">{r.tag}</span> <strong>{r.title}</strong>
-                {r.detail && <p>{r.detail}</p>}
+                {r.detail && (
+                  <p className="clamp1" title={r.detail}>
+                    {r.detail}
+                  </p>
+                )}
                 <small className="muted esc-log-actor">{r.actor}</small>
               </div>
             </li>

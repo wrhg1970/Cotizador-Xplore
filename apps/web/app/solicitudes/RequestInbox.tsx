@@ -61,6 +61,8 @@ const stepName = (r: Row) => {
   const n = stepOf(r);
   return n === 6 ? STATUS_LABEL[r.status] : `0${n}. ${STEPS[n - 1]}`;
 };
+/** One colour per stage (Will, 2026-12-09): gris, ámbar, verde aprobada, azul, verde fuerte vendida, rojo cerrada. */
+const stepClass = (r: Row) => `badge step-${stepOf(r)}`;
 
 const LIMIT = 50;
 
@@ -419,27 +421,38 @@ function RowWho({ r }: { r: Row }) {
 /** Cotizar and Comparar both land on the request's scenarios (the comparison table lives there). */
 type Manage = ((run: typeof archiveRequest) => Promise<void>) | null;
 
-/** Filas show each action as a small icon; the name stays as aria-label and tooltip. */
-const label = (icons: boolean | undefined, icon: LineIconName, text: string) =>
-  icons ? { children: <LineIcon name={icon} />, 'aria-label': text, title: text } : { children: text };
+/** Filas show each action as a small icon; Tarjetas as a link with icon (opción B, 2026-12-09). Archivar is icon-only in both. */
+const label = (icon: LineIconName, text: string, iconOnly: boolean) =>
+  iconOnly
+    ? { children: <LineIcon name={icon} />, 'aria-label': text, title: text }
+    : {
+        children: (
+          <>
+            <LineIcon name={icon} size={14} />
+            {text}
+          </>
+        ),
+      };
 
 function Actions({ r, quotes, manage, icons }: { r: Row; quotes: boolean; manage: Manage; icons?: boolean }) {
-  const L = (icon: LineIconName, text: string) => label(icons, icon, text);
+  const L = (icon: LineIconName, text: string, iconOnly = !!icons) => label(icon, text, iconOnly);
+  // Tarjetas: quiet links instead of filled buttons; Filas keep their icon buttons.
+  const kind = (k: string) => (icons ? `${k} req-act` : `req-link${k.includes('danger') ? ' danger' : ''}`);
   if (r.archivedAt)
     return (
       <span className="row" style={{ gap: 6, alignItems: 'center' }}>
-        <Link className="button secondary req-act" href={`/solicitudes/${r.id}`} {...L('eye', 'Ver')} />
+        <Link className={kind('button secondary')} href={`/solicitudes/${r.id}`} {...L('eye', 'Ver')} />
         {manage && (
           <>
             <button
               type="button"
-              className="secondary req-act"
+              className={kind('secondary')}
               onClick={() => manage(unarchiveRequest)}
               {...L('undo', 'Desarchivar')}
             />
             <button
               type="button"
-              className="danger req-act"
+              className={kind('danger')}
               onClick={() => manage(purgeRequest)}
               {...L('trash', 'Borrar')}
             />
@@ -452,29 +465,29 @@ function Actions({ r, quotes, manage, icons }: { r: Row; quotes: boolean; manage
     <span className="row" style={{ gap: 6, alignItems: 'center' }}>
       {quotes && open && (
         <Link
-          className={`button req-act${icons ? ' secondary' : ''}`}
+          className={icons ? 'button secondary req-act' : 'req-link main'}
           href={`/solicitudes/${r.id}#escenarios`}
           {...L('pencil', 'Cotizar')}
         />
       )}
       {r.scenarios > 1 && (
         <Link
-          className="button secondary req-act"
+          className={kind('button secondary')}
           href={`/solicitudes/${r.id}#escenarios`}
           {...L('columns', 'Comparar')}
         />
       )}
       <Link
-        className={`button req-act${icons ? ' secondary' : ''}`}
+        className={kind('button secondary')}
         href={`/solicitudes/${r.id}#archivos`}
         {...L('folder', 'Expediente')}
       />
       {manage && (
         <button
           type="button"
-          className="secondary req-act"
+          className={icons ? 'secondary req-act' : 'req-link end'}
           onClick={() => manage(archiveRequest)}
-          {...L('archive', 'Archivar')}
+          {...L('archive', 'Archivar', true)}
         />
       )}
     </span>
@@ -484,16 +497,23 @@ function Actions({ r, quotes, manage, icons }: { r: Row; quotes: boolean; manage
 function RequestCard({ r, quotes, manage }: { r: Row; quotes: boolean; manage: Manage }) {
   return (
     <article className="card wcard req-card" aria-label={`${r.folio} ${r.groupName}`}>
-      <div className="eyebrow">
-        {r.folio} · {r.office.code} · Entrega {fmtDate(r.dueDate)}
+      <div className="req-card-top">
+        <div className="eyebrow">
+          {r.folio}
+          {'\u2003'}
+          {r.office.code}
+          {'\u2003'}Entrega {fmtDate(r.dueDate)}
+        </div>
+        <span className={stepClass(r)}>{stepName(r)}</span>
       </div>
       <Who r={r} />
       <div className="muted">
-        {r.city}, {r.countryCode} · {r.participants} + {r.chaperones} chap. ·{' '}
+        {r.city}, {r.countryCode}
+        {'\u2003'}
+        {r.participants} + {r.chaperones} chap.{'\u2003'}
         {r.scenarios === 1 ? '1 escenario' : `${r.scenarios} escenarios`}
       </div>
       <div className="foot">
-        <span className="badge">{stepName(r)}</span>
         <Actions r={r} quotes={quotes} manage={manage} />
       </div>
     </article>
@@ -515,7 +535,7 @@ function Stage({ r }: { r: Row }) {
           ))}
         </span>
       )}
-      <strong>{name}</strong>
+      <span className={stepClass(r)}>{name}</span>
       {/* The chip only adds something when it differs from the step name (e.g. "En cotización"). */}
       {!name.includes(chip) && (
         <span className={`badge st-${r.status === 'QUOTING' ? `q${r.stage}` : r.status.toLowerCase()}`}>

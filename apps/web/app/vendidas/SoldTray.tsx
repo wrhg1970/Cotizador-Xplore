@@ -148,7 +148,7 @@ export function SoldTray() {
                   </td>
                   <td className="num">
                     <Link className="button secondary" href={`/solicitudes/${v.request.id}`}>
-                      Ver expediente →
+                      Ver expediente
                     </Link>
                   </td>
                 </tr>

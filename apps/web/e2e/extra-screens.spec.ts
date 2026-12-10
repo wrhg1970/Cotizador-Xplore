@@ -70,7 +70,7 @@ test('approvals list, Kanban by stage and integrations status', async ({ browser
   await expect(row).toContainText('5,000.00 EUR');
   await expect(row).toContainText('50,000.00 EUR'); // group total
   await expect(row).toContainText('18.00%');
-  await row.getByRole('link', { name: 'Dictaminar →' }).click();
+  await row.getByRole('link', { name: 'Dictaminar' }).click();
   await expect(page.getByRole('heading', { name: /Comparador de diferencias/ })).toBeVisible();
   const card = page.getByRole('region', { name: 'Opción 1 v1' });
   await expect(card).toContainText('Una firma de un autorizador');

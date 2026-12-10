@@ -37,7 +37,7 @@ export function FichaTabs<T extends string>({
   onTab,
   label,
 }: {
-  tabs: (readonly [T, string, number?])[];
+  tabs: readonly (readonly [T, string, number?])[];
   tab: T;
   onTab: (t: T) => void;
   label: string;
