@@ -105,7 +105,7 @@ export function VersionList({ status }: { status?: 'IN_REVIEW' | 'SENT' }) {
                   <td>
                     {v.canApprove && (
                       <Link className="button" href={`/cotizaciones/${v.id}`}>
-                        Revisar y autorizar →
+                        Revisar y autorizar
                       </Link>
                     )}
                   </td>

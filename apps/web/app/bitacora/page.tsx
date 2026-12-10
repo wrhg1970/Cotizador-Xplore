@@ -149,7 +149,9 @@ function AuditLog() {
           <input name="to" type="date" defaultValue={params.get('to') ?? ''} />
         </label>
         {params.get('requestId') && <input type="hidden" name="requestId" value={params.get('requestId')!} />}
-        <button type="submit">Buscar</button>
+        <button type="submit" className="secondary">
+          Buscar
+        </button>
       </form>
 
       {error && (

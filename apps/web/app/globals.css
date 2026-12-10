@@ -548,61 +548,6 @@ ol.timeline li {
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-.group-total-mxn {
-  font-size: var(--fs-h2);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.group-total-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 28px;
-}
-.group-total-top > div:first-child {
-  display: grid;
-  gap: 4px;
-}
-.group-total-split {
-  display: flex;
-  gap: 24px;
-  padding-left: 24px;
-  border-left: 1px solid rgba(255, 255, 255, 0.3);
-}
-.group-total-split div {
-  display: grid;
-  gap: 1px;
-}
-.group-total-split small {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  opacity: 0.85;
-}
-.group-total-split strong {
-  font-size: var(--fs-h1);
-  font-variant-numeric: tabular-nums;
-}
-.group-total-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
-}
-.group-total-foot div {
-  display: grid;
-  gap: 1px;
-}
-.group-total-foot small {
-  opacity: 0.8;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.group-total-foot strong {
-  font-size: var(--fs-h2);
-  font-variant-numeric: tabular-nums;
-}
 .sheet td,
 .sheet th {
   white-space: normal;
@@ -4973,4 +4918,53 @@ button.req-link.end:not(:disabled):hover {
 .req-link.end {
   margin-left: auto;
   color: var(--muted);
+}
+
+/* Inicio > Filas (opción A, Will 2026-12-09): a table of what is pending instead of tall cards. */
+.work-table {
+  padding: 4px 12px;
+}
+.work-table table {
+  width: 100%;
+}
+.work-table td {
+  vertical-align: middle;
+}
+.work-table .sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.work-table td.need {
+  color: var(--accent-strong);
+  font-weight: 500;
+}
+.work-table td.go {
+  text-align: right;
+}
+.work-table td.go .req-link + .req-link {
+  margin-left: 14px;
+}
+
+/* Long change lists in the logs: one line, full text on hover. */
+.clamp1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Second orange action on a screen: outline, so only one filled orange button stands out. */
+button.outline,
+.button.outline {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+button.outline:not(:disabled):hover,
+.button.outline:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
 }

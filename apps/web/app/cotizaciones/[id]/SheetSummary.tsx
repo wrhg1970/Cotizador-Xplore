@@ -46,11 +46,6 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
   const fa = ft?.added ? ft : null;
   // Added, the rounding stays in the course price, so curso + avión = final price.
   const programMargin = fa ? new D(t.marginPerParticipant).minus(fa.marginPerParticipant) : null;
-  const course = fa
-    ? new D(t.pricePerParticipant).minus(fa.pricePerParticipant)
-    : new D(t.pricePerParticipant);
-  const mxn = (x: InstanceType<typeof D>) =>
-    q.saleCurrency === 'MXN' ? null : q.mxnRate ? x.mul(q.mxnRate).toFixed(2) : null;
   const title = (c: string) => SHEET_BLOCKS.find((b) => b.category === c)!.title;
 
   return (
@@ -59,8 +54,9 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
         Hoja de cotización (guardada)
       </h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        {q.participants} estudiantes · {q.chaperones} chaperones de la escuela · {q.staff} chaperones EE ·
-        cifras en {cur}
+        {q.participants} estudiantes{'\u2003'}
+        {q.chaperones} chaperones de la escuela{'\u2003'}
+        {q.staff} chaperones EE. Cifras en {cur}.
       </p>
       <div className="sheet sheet-3">
         <table aria-label="Conceptos por estudiante">
@@ -241,66 +237,6 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
               </tbody>
             </table>
           )}
-        </div>
-        <div className="group-total" role="group" aria-label="Precio por estudiante y total del grupo">
-          <div className="group-total-top">
-            <div>
-              <span className="group-total-label">Precio por estudiante</span>
-              <strong className="group-total-value">
-                {n(t.pricePerParticipant)} {cur}
-              </strong>
-              {t.pricePerParticipantMxn && (
-                <span className="group-total-mxn">≈ {n(t.pricePerParticipantMxn)} MXN</span>
-              )}
-            </div>
-            {f && ft && (
-              <div className="group-total-split">
-                <div>
-                  <small>Curso</small>
-                  <strong>
-                    {n(course.toFixed(2))} {cur}
-                  </strong>
-                  {mxn(course) && <span>≈ {n(mxn(course)!)} MXN</span>}
-                </div>
-                <div>
-                  <small>Avión{fa ? '' : ' (aparte)'}</small>
-                  <strong>
-                    {fa
-                      ? `${n(fa.pricePerParticipant)} ${cur}`
-                      : `${n(ft.pricePerParticipant)} ${f.currency}`}
-                  </strong>
-                  {fa ? (
-                    <span>
-                      {f.currency !== cur && `${n(new D(f.finalPrice).toFixed(2))} ${f.currency}`}
-                      {f.currency !== cur && mxn(new D(fa.pricePerParticipant)) && ' · '}
-                      {mxn(new D(fa.pricePerParticipant)) &&
-                        `≈ ${n(mxn(new D(fa.pricePerParticipant))!)} MXN`}
-                    </span>
-                  ) : (
-                    <span>no incluido en el precio del curso</span>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="group-total-foot">
-            <div>
-              <small>Total del grupo</small>
-              <strong>
-                {n(t.groupPrice)} {cur}
-              </strong>
-              <span>
-                {n(t.pricePerParticipant)} {cur} × {q.participants} estudiantes
-              </span>
-            </div>
-            <div>
-              <small>Comisión del grupo</small>
-              <strong>
-                {n(t.groupMargin)} {cur}
-              </strong>
-              {t.groupMarginMxn && <span>≈ {n(t.groupMarginMxn)} MXN</span>}
-            </div>
-          </div>
         </div>
       </div>
     </section>

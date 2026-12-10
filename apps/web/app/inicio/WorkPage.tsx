@@ -116,13 +116,6 @@ const STAGES: { stage: Stage; name: string; about: string; waiting: string }[] =
   },
 ];
 
-const ROLE_LABEL: Record<WorkRequest['role'], string> = {
-  REQUESTER: 'Ejecutivo titular de la solicitud',
-  ASSIGNEE: 'Cotizador titular',
-  COMMERCIAL: 'Ejecutivo comercial titular',
-  SUPPORT: 'Comité / apoyo',
-};
-
 type Filter = 'ALL' | 'MINE' | 'OWNER' | 'SUPPORT';
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'ALL', label: 'Todas' },
@@ -188,13 +181,18 @@ const taskHref = (t: Task) =>
       ? `/cotizaciones/${t.quoteId}`
       : `/solicitudes/${t.requestId}`;
 
-function WorkCard({ r, tasks, compact }: { r: WorkRequest; tasks: Task[]; compact: boolean }) {
+function WorkCard({ r, tasks }: { r: WorkRequest; tasks: Task[] }) {
   const stage = STAGES[r.stage - 1]!;
-  const next = tasks[0];
   return (
     <article className="card wcard" aria-label={`${r.folio} ${r.groupName}`}>
       <div className="eyebrow">
-        {r.folio} · {r.officeCode} · {r.city}, {r.countryCode} · {fmtDate(r.departureDate)}
+        {r.folio}
+        {'\u2003'}
+        {r.officeCode}
+        {'\u2003'}
+        {r.city}, {r.countryCode}
+        {'\u2003'}
+        {fmtDate(r.departureDate)}
       </div>
       <h3>{r.clientName ? `${r.clientName} — ${r.groupName}` : r.groupName}</h3>
       <div className="muted">
@@ -208,36 +206,6 @@ function WorkCard({ r, tasks, compact }: { r: WorkRequest; tasks: Task[]; compac
         </span>
         <span className="badge">{requestLabel(r.status, r.stage)}</span>
       </div>
-      {!compact && (
-        <>
-          <ol className="stepper" aria-label="Etapas">
-            {STAGES.map((s) => (
-              <li
-                key={s.stage}
-                className={s.stage < r.stage ? 'done' : s.stage === r.stage ? 'current' : undefined}
-                aria-current={s.stage === r.stage ? 'step' : undefined}
-              >
-                {s.stage < r.stage ? '✓ ' : ''}
-                {s.name}
-              </li>
-            ))}
-          </ol>
-          <div className={next ? 'rolebox act' : 'rolebox'}>
-            <div>
-              <strong>Rol:</strong> {ROLE_LABEL[r.role]}
-            </div>
-            {next ? (
-              <div>
-                <strong>Requiere tu acción:</strong> {TASK_HINT[next.kind]}
-              </div>
-            ) : (
-              <div className="muted">
-                {r.status === 'WON' ? 'Viaje vendido.' : stage.waiting} Sin acción tuya por ahora.
-              </div>
-            )}
-          </div>
-        </>
-      )}
       <div className="foot">
         <span className="muted">{r.scenarios === 1 ? '1 escenario' : `${r.scenarios} escenarios`}</span>
         <span className="row">
@@ -254,17 +222,92 @@ function WorkCard({ r, tasks, compact }: { r: WorkRequest; tasks: Task[]; compac
           {tasks.map((t) => (
             <Link key={`${t.kind}-${t.quoteId ?? ''}`} className="button" href={taskHref(t)}>
               {TASK_LABEL[t.kind]}
-              {t.quoteLabel ? ` (${t.quoteLabel})` : ''} →
+              {t.quoteLabel ? ` (${t.quoteLabel})` : ''}
             </Link>
           ))}
           {!tasks.length && (
             <Link className="button secondary" href={`/solicitudes/${r.id}`}>
-              {r.status === 'WON' ? 'Ver cierre y plan de pagos →' : 'Ver solicitud →'}
+              {r.status === 'WON' ? 'Ver cierre y plan de pagos' : 'Ver solicitud'}
             </Link>
           )}
         </span>
       </div>
     </article>
+  );
+}
+
+/** Filas (opción A, Will 2026-12-09): one row per request with its stage, the next step in words and one link. */
+function WorkTable({ rows, tasksOf }: { rows: WorkRequest[]; tasksOf: (id: string) => Task[] }) {
+  return (
+    <div className="card table-wrap work-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Grupo</th>
+            <th>Destino</th>
+            <th>Etapa</th>
+            <th>Qué sigue</th>
+            <th>
+              <span className="sr-only">Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const tasks = tasksOf(r.id);
+            const stage = STAGES[r.stage - 1]!;
+            const won = r.status === 'WON';
+            return (
+              <tr key={r.id} aria-label={`${r.folio} ${r.groupName}`}>
+                <td>
+                  <strong>{r.clientName ? `${r.clientName}, ${r.groupName}` : r.groupName}</strong>
+                  <div className="sub">
+                    <span>{r.folio}</span>
+                    <span>
+                      {r.participants} alum. + {r.chaperones} chap.
+                    </span>
+                    {r.price && <span>{money(r.price)}</span>}
+                  </div>
+                </td>
+                <td>
+                  {r.city}, {r.countryCode}
+                  <div className="sub">Sale {fmtDate(r.departureDate)}</div>
+                </td>
+                <td>
+                  <span className={`badge step-${won ? 5 : r.stage}`}>{won ? 'Vendida' : stage.name}</span>
+                </td>
+                <td className={tasks.length ? 'need' : 'muted'}>
+                  {tasks.length ? TASK_HINT[tasks[0]!.kind] : won ? 'Viaje vendido.' : stage.waiting}
+                </td>
+                <td className="go">
+                  {r.proposalQuoteId && (
+                    <a
+                      className="req-link"
+                      href={`/cotizaciones/${r.proposalQuoteId}/propuesta`}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Ver propuesta
+                    </a>
+                  )}
+                  {tasks.map((t) => (
+                    <Link key={`${t.kind}-${t.quoteId ?? ''}`} className="req-link main" href={taskHref(t)}>
+                      {TASK_LABEL[t.kind]}
+                      {t.quoteLabel ? ` (${t.quoteLabel})` : ''}
+                    </Link>
+                  ))}
+                  {!tasks.length && (
+                    <Link className="req-link" href={`/solicitudes/${r.id}`}>
+                      {won ? 'Ver cierre y plan de pagos' : 'Ver solicitud'}
+                    </Link>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -447,17 +490,19 @@ export function WorkPage({ initialView }: { initialView: View }) {
                           </h3>
                           <div className="wcards compact">
                             {col.map((r) => (
-                              <WorkCard key={r.id} r={r} tasks={tasksOf(r.id)} compact />
+                              <WorkCard key={r.id} r={r} tasks={tasksOf(r.id)} />
                             ))}
                           </div>
                         </section>
                       );
                     })}
                   </div>
+                ) : view === 'ROWS' ? (
+                  <WorkTable rows={shown} tasksOf={tasksOf} />
                 ) : (
-                  <div className={view === 'COMPACT' ? 'wcards compact' : 'wcards'}>
+                  <div className="wcards compact">
                     {shown.map((r) => (
-                      <WorkCard key={r.id} r={r} tasks={tasksOf(r.id)} compact={view === 'COMPACT'} />
+                      <WorkCard key={r.id} r={r} tasks={tasksOf(r.id)} />
                     ))}
                   </div>
                 )}

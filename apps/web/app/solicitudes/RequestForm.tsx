@@ -301,9 +301,9 @@ export function RequestForm({ existing, draft }: { existing?: TravelRequestDto; 
   return (
     <form ref={formRef} className={s.wizard} noValidate onSubmit={(e) => e.preventDefault()}>
       <header className={s.head}>
-        <h1>{existing ? 'Editar solicitud' : 'Nueva solicitud de cotización grupal'}</h1>
+        <h1>{existing ? 'Editar solicitud' : 'Nueva solicitud'}</h1>
         <p>
-          Folio: {folio ?? 'se asigna al guardar'} · Responsable: {saved?.requester.name ?? me?.name ?? '…'}
+          Folio: {folio ?? 'se asigna al guardar'}. Responsable: {saved?.requester.name ?? me?.name ?? '…'}
         </p>
       </header>
 

@@ -499,13 +499,18 @@ function RequestCard({ r, quotes, manage }: { r: Row; quotes: boolean; manage: M
     <article className="card wcard req-card" aria-label={`${r.folio} ${r.groupName}`}>
       <div className="req-card-top">
         <div className="eyebrow">
-          {r.folio} · {r.office.code} · Entrega {fmtDate(r.dueDate)}
+          {r.folio}
+          {'\u2003'}
+          {r.office.code}
+          {'\u2003'}Entrega {fmtDate(r.dueDate)}
         </div>
         <span className={stepClass(r)}>{stepName(r)}</span>
       </div>
       <Who r={r} />
       <div className="muted">
-        {r.city}, {r.countryCode} · {r.participants} + {r.chaperones} chap. ·{' '}
+        {r.city}, {r.countryCode}
+        {'\u2003'}
+        {r.participants} + {r.chaperones} chap.{'\u2003'}
         {r.scenarios === 1 ? '1 escenario' : `${r.scenarios} escenarios`}
       </div>
       <div className="foot">

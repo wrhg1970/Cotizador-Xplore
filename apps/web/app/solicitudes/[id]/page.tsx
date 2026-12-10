@@ -326,7 +326,9 @@ export default function RequestDetailPage() {
           </b>
         </span>
         <span>
-          <b>{r.participants}</b> part · {r.chaperones} chap · {r.staff} staff
+          <b>{r.participants}</b> part{'\u2003'}
+          {r.chaperones} chap{'\u2003'}
+          {r.staff} staff
         </span>
         <span>{r.office.name}</span>
         <span>

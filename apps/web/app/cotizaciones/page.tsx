@@ -6,7 +6,7 @@ export default function QuotesPage() {
     <>
       <RequestInbox
         basePath="/cotizaciones"
-        title="Administrador de Solicitudes y Propuestas"
+        title="Cotizaciones"
         subtitle="Filas, tarjetas o Kanban por etapa (Solicitada → Por aprobar → Aprobada → Enviada); Expediente reúne lo enviado al colegio."
       />
       <h2 style={{ marginTop: 24 }}>Versiones de cotización</h2>

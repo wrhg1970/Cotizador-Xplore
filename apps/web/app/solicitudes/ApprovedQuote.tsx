@@ -81,7 +81,7 @@ export function ApprovedQuote({
         </>
       )}
       <div className="row acts">
-        <Link className="button" href={`/cotizaciones/${q.id}/propuesta`}>
+        <Link className="button outline" href={`/cotizaciones/${q.id}/propuesta`}>
           {stage === 'won' ? 'Ver propuesta vendida' : sent ? 'Ver propuesta enviada' : 'Vista previa'}
         </Link>
         <Link className="button secondary" href={`/cotizaciones/${q.id}`}>

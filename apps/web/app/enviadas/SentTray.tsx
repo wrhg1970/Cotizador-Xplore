@@ -186,7 +186,7 @@ export function SentTray() {
       .join(', ');
   const detail = (s: Sent) => (
     <Link className="button secondary" href={`/solicitudes/${s.first.request.id}`}>
-      Ver detalle →
+      Ver detalle
     </Link>
   );
 
@@ -194,7 +194,7 @@ export function SentTray() {
     <>
       <section className="card tray-head">
         <div>
-          <h1>Control de propuestas enviadas y aceptaciones</h1>
+          <h1>Propuestas enviadas</h1>
           <p className="muted">
             Trazabilidad de versiones enviadas, destinatarios, canales de entrega y evidencia de cierre
             comercial

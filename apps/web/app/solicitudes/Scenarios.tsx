@@ -97,7 +97,7 @@ export function Scenarios({
           Escenarios{items ? ` (${items.length})` : ''}
         </h2>
         {canWork && !!items?.length && !picked && (
-          <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <button type="button" className="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>
             {adding ? 'Cerrar' : '+ Nuevo escenario'}
           </button>
         )}

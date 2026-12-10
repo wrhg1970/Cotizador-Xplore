@@ -188,6 +188,19 @@ export function TotalsBar({
               </dd>
             )}
           </div>
+          <div>
+            <dt>Comisión del grupo</dt>
+            <dd>{thousands(p.margin)}</dd>
+          </div>
+          {/* Will (2026-12-09, opción A): the price lives only in this rail, so the plane sold apart shows here too. */}
+          {p.flight && !p.flight.added && (
+            <div>
+              <dt>Avión (aparte)</dt>
+              <dd>
+                {thousands(p.flight.price)} <small>{p.flight.currency}</small>
+              </dd>
+            </div>
+          )}
           {p.mxn && (
             <div>
               <dt>Aprox. por estudiante</dt>

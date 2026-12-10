@@ -482,7 +482,7 @@ export default function QuoteEditorPage() {
         )}
         {q.status === 'SENT' && (
           <Link className="button" href={`/solicitudes/${q.requestId}`}>
-            Registrar vendida o perdida →
+            Registrar vendida o perdida
           </Link>
         )}
       </span>
@@ -1434,7 +1434,7 @@ export default function QuoteEditorPage() {
               <div className="flow-head">
                 <h2 id="autorizacion">
                   {!isAuthorized(q.status)
-                    ? 'Autorización'
+                    ? 'Propuesta y envío'
                     : q.status === 'APPROVED'
                       ? 'Enviar al colegio'
                       : 'Envío al colegio'}

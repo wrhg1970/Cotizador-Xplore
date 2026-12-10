@@ -83,7 +83,7 @@ export function ApprovalTray() {
   const action = (v: Row) =>
     v.marginRate !== undefined && (
       <Link className={v.canApprove ? 'button' : 'button secondary'} href={`/aprobaciones/${v.request.id}`}>
-        {v.canApprove ? 'Dictaminar →' : 'Ver dictamen →'}
+        {v.canApprove ? 'Dictaminar' : 'Ver dictamen'}
       </Link>
     );
 
@@ -91,10 +91,10 @@ export function ApprovalTray() {
     <>
       <section className="card tray-head">
         <div>
-          <h1>Bandeja central de aprobaciones financieras y comerciales</h1>
+          <h1>Aprobaciones</h1>
           <p className="muted">
-            Revisión por versión de escenario · Validación de margen objetivo · Segregación de funciones
-            activa (quien preparó no autoriza)
+            Revisión por versión de escenario, validación de margen objetivo y segregación de funciones activa
+            (quien preparó no autoriza)
           </p>
         </div>
         <div className="tabs" role="group" aria-label="Vista">

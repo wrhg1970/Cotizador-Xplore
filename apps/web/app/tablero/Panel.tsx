@@ -99,7 +99,28 @@ const weekOf = (iso: string) => {
 };
 const weekFmt = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', timeZone: 'UTC' });
 
-export function Panel({ rows, to }: { rows: CohortRow[]; to: string }) {
+/** Dashboard tabs; Panel draws all but "oficinas", which the page draws. */
+export const DX_TABS = [
+  ['resumen', 'Resumen'],
+  ['embudo', 'Embudo'],
+  ['estado', 'Estado y volumen'],
+  ['tendencia', 'Tendencia'],
+  ['expedientes', 'Expedientes'],
+  ['oficinas', 'Por oficina'],
+] as const;
+export type DxTab = (typeof DX_TABS)[number][0];
+
+export function Panel({
+  rows,
+  to,
+  tab,
+  onTab,
+}: {
+  rows: CohortRow[];
+  to: string;
+  tab: DxTab;
+  onTab: (t: DxTab) => void;
+}) {
   const [mode, setMode] = useState<'CUM' | 'NOW'>('CUM');
   const [filter, setFilter] = useState<FilterKey>('ALL');
   const [query, setQuery] = useState('');
@@ -168,299 +189,314 @@ export function Panel({ rows, to }: { rows: CohortRow[]; to: string }) {
 
   return (
     <>
-      <section className="dx-hero" aria-label="Resumen">
-        <div className="card">
-          <div className="eyebrow">Solicitudes activas en ciclo</div>
-          <div className="dx-big">
-            {open.length} <small>de {rows.length} registradas</small>
-          </div>
-          <div className="muted">
-            {rows.filter(quoting).length + rows.filter((r) => r.status === 'SUBMITTED').length} en cotización
-            · {rows.filter(pendingApproval).length} por aprobar ·{' '}
-            {rows.filter((r) => r.status === 'SENT').length} enviadas
-          </div>
-          <Stack
-            parts={[
-              { label: 'Vendidas', value: won, cls: 's-won' },
-              { label: 'Enviadas', value: rows.filter((r) => r.status === 'SENT').length, cls: 's-sent' },
-              { label: 'Por aprobar', value: rows.filter(pendingApproval).length, cls: 's-approve' },
-            ]}
-            note={`Tasa de cierre: ${pctOf(won, won + lost)}`}
-          />
-        </div>
-        <div className="card">
-          <div className="eyebrow">Participantes proyectados</div>
-          <div className="dx-big">
-            {students} <small>estudiantes</small>
-          </div>
-          <div className="muted">
-            +{chaperones} chaperones · +{staff} staff ({students + chaperones + staff} viajeros)
-          </div>
-          <dl className="dx-mini">
-            <div>
-              <dt>Prom. grupo</dt>
-              <dd>{live.length ? Math.round(students / live.length) : 0} alum.</dd>
+      {tab === 'resumen' && (
+        <>
+          <section className="dx-hero" aria-label="Resumen">
+            <div className="card">
+              <div className="eyebrow">Solicitudes activas en ciclo</div>
+              <div className="dx-big">
+                {open.length} <small>de {rows.length} registradas</small>
+              </div>
+              <div className="muted">
+                {rows.filter(quoting).length + rows.filter((r) => r.status === 'SUBMITTED').length} en
+                cotización{'\u2003'}
+                {rows.filter(pendingApproval).length} por aprobar{'\u2003'}
+                {rows.filter((r) => r.status === 'SENT').length} enviadas
+              </div>
+              <Stack
+                parts={[
+                  { label: 'Vendidas', value: won, cls: 's-won' },
+                  { label: 'Enviadas', value: rows.filter((r) => r.status === 'SENT').length, cls: 's-sent' },
+                  { label: 'Por aprobar', value: rows.filter(pendingApproval).length, cls: 's-approve' },
+                ]}
+                note={`Tasa de cierre: ${pctOf(won, won + lost)}`}
+              />
             </div>
-            <div>
-              <dt>Ratio chaperones</dt>
-              <dd>{chaperones ? `1 : ${Math.round(students / chaperones)}` : '—'}</dd>
+            <div className="card">
+              <div className="eyebrow">Participantes proyectados</div>
+              <div className="dx-big">
+                {students} <small>estudiantes</small>
+              </div>
+              <div className="muted">
+                +{chaperones} chaperones{'\u2003'}+{staff} staff ({students + chaperones + staff} viajeros)
+              </div>
+              <dl className="dx-mini">
+                <div>
+                  <dt>Prom. grupo</dt>
+                  <dd>{live.length ? Math.round(students / live.length) : 0} alum.</dd>
+                </div>
+                <div>
+                  <dt>Ratio chaperones</dt>
+                  <dd>{chaperones ? `1 : ${Math.round(students / chaperones)}` : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Escenarios</dt>
+                  <dd>{sum(live, (r) => r.scenarios)}</dd>
+                </div>
+              </dl>
             </div>
-            <div>
-              <dt>Escenarios</dt>
-              <dd>{sum(live, (r) => r.scenarios)}</dd>
+            <div className="card">
+              <div className="eyebrow">Volumen cotizado (MXN)</div>
+              <div className="dx-big dx-money">{money.format(volume)}</div>
+              <div className="muted">
+                Promedio por estudiante: {pricedStudents ? money.format(volume / pricedStudents) : '—'}
+                {live.length > priced.length && ` · ${live.length - priced.length} sin precio en MXN`}
+              </div>
+              <div className="dx-sub">Alumnos por tipo de programa</div>
+              {programs.map((p) => (
+                <div key={p.name} className="dx-prog">
+                  <span>{p.name}</span>
+                  <span className="num">
+                    {p.students} alum. · {pctOf(p.students, students)}
+                  </span>
+                  <span className="track">
+                    <span className="fill" style={{ width: pctOf(p.students, students) }} />
+                  </span>
+                </div>
+              ))}
             </div>
-          </dl>
-        </div>
-        <div className="card">
-          <div className="eyebrow">Volumen cotizado (MXN)</div>
-          <div className="dx-big dx-money">{money.format(volume)}</div>
-          <div className="muted">
-            Promedio por estudiante: {pricedStudents ? money.format(volume / pricedStudents) : '—'}
-            {live.length > priced.length && ` · ${live.length - priced.length} sin precio en MXN`}
-          </div>
-          <div className="dx-sub">Alumnos por tipo de programa</div>
-          {programs.map((p) => (
-            <div key={p.name} className="dx-prog">
-              <span>{p.name}</span>
-              <span className="num">
-                {p.students} alum. · {pctOf(p.students, students)}
-              </span>
-              <span className="track">
-                <span className="fill" style={{ width: pctOf(p.students, students) }} />
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+          </section>
 
-      <section className="card dx-funnel" aria-labelledby="embudo">
-        <div className="dx-sechead">
-          <div>
-            <div className="eyebrow">Embudo de conversión comercial</div>
-            <h2 id="embudo">De nueva solicitud a propuesta vendida</h2>
-            <p className="muted">Toca una etapa para ver sus expedientes en la tabla de abajo.</p>
-          </div>
-          <div className="row" style={{ alignItems: 'center' }}>
-            <dl className="dx-mini boxed">
-              <div>
-                <dt>Conversión global</dt>
-                <dd>{pctOf(rows.filter((r) => r.reached === 5).length, base)}</dd>
+          <section className="dx-kpis" aria-label="Indicadores">
+            {kpis.map(([label, value, hint, tone]) => (
+              <div key={label} className="card">
+                <div className="muted">{label}</div>
+                <div className={`dx-kpi ${tone ?? ''}`}>{value}</div>
+                <div className="muted">{hint}</div>
               </div>
-              <div>
-                <dt>Cierre s/ enviadas</dt>
-                <dd>{pctOf(won, sent)}</dd>
+            ))}
+          </section>
+        </>
+      )}
+      {tab === 'embudo' && (
+        <section className="card dx-funnel" aria-labelledby="embudo">
+          <div className="dx-sechead">
+            <div>
+              <div className="eyebrow">Embudo de conversión comercial</div>
+              <h2 id="embudo">De nueva solicitud a propuesta vendida</h2>
+              <p className="muted">Toca una etapa para ver sus expedientes en la pestaña Expedientes.</p>
+            </div>
+            <div className="row" style={{ alignItems: 'center' }}>
+              <dl className="dx-mini boxed">
+                <div>
+                  <dt>Conversión global</dt>
+                  <dd>{pctOf(rows.filter((r) => r.reached === 5).length, base)}</dd>
+                </div>
+                <div>
+                  <dt>Cierre s/ enviadas</dt>
+                  <dd>{pctOf(won, sent)}</dd>
+                </div>
+              </dl>
+              <div className="tabs" role="group" aria-label="Modo del embudo" style={{ margin: 0 }}>
+                <button type="button" aria-pressed={mode === 'CUM'} onClick={() => setMode('CUM')}>
+                  Conversión acumulada
+                </button>
+                <button type="button" aria-pressed={mode === 'NOW'} onClick={() => setMode('NOW')}>
+                  En etapa actual
+                </button>
               </div>
-            </dl>
-            <div className="tabs" role="group" aria-label="Modo del embudo" style={{ margin: 0 }}>
-              <button type="button" aria-pressed={mode === 'CUM'} onClick={() => setMode('CUM')}>
-                Conversión acumulada
-              </button>
-              <button type="button" aria-pressed={mode === 'NOW'} onClick={() => setMode('NOW')}>
-                En etapa actual
-              </button>
             </div>
           </div>
-        </div>
-        <div className="dx-funnel-body">
-          <FunnelChart counts={steps.map((s) => s.length)} />
-          <ol className="dx-steps">
-            {FUNNEL.map((f, i) => {
-              const rs = steps[i]!;
-              const prev = steps[i - 1];
+          <div className="dx-funnel-body">
+            <FunnelChart counts={steps.map((s) => s.length)} />
+            <ol className="dx-steps">
+              {FUNNEL.map((f, i) => {
+                const rs = steps[i]!;
+                const prev = steps[i - 1];
+                return (
+                  <li key={f.name}>
+                    {i > 0 && mode === 'CUM' && (
+                      <div className="dx-hop muted">
+                        ↘ Avance etapa 0{i} → 0{i + 1}: {pctOf(rs.length, prev!.length)}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className={`dx-step${filter === `STEP${i + 1}` ? ' on' : ''}`}
+                      aria-pressed={filter === `STEP${i + 1}`}
+                      onClick={() => {
+                        setFilter(`STEP${i + 1}` as FilterKey);
+                        onTab('expedientes');
+                      }}
+                    >
+                      <span className={`dx-num n${i + 1}`}>0{i + 1}</span>
+                      <span className="dx-step-name">
+                        <strong>{f.name}</strong> · {pctOf(rs.length, base)} del total
+                        <span className="muted">{f.about}</span>
+                      </span>
+                      <span className="dx-step-fig">
+                        <small>Solicitudes</small>
+                        <strong>
+                          {rs.length} <span className="muted">({sum(rs, (r) => r.participants)} al.)</span>
+                        </strong>
+                      </span>
+                      <span className="dx-step-fig">
+                        <small>Volumen MXN</small>
+                        <strong className="dx-money">{money.format(sum(rs, (r) => num(r.volumeMxn)))}</strong>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+      )}
+      {tab === 'estado' && (
+        <div className="dx-two">
+          <section className="card" aria-labelledby="por-estado">
+            <h2 id="por-estado">Solicitudes por estado operativo</h2>
+            <p className="muted">Expedientes del periodo y sus alumnos por etapa del ciclo comercial.</p>
+            {STATES.map((s) => {
+              const rs = rows.filter(s.test);
+              const max = Math.max(1, ...STATES.map((x) => rows.filter(x.test).length));
               return (
-                <li key={f.name}>
-                  {i > 0 && mode === 'CUM' && (
-                    <div className="dx-hop muted">
-                      ↘ Avance etapa 0{i} → 0{i + 1}: {pctOf(rs.length, prev!.length)}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className={`dx-step${filter === `STEP${i + 1}` ? ' on' : ''}`}
-                    aria-pressed={filter === `STEP${i + 1}`}
-                    onClick={() =>
-                      setFilter(filter === `STEP${i + 1}` ? 'ALL' : (`STEP${i + 1}` as FilterKey))
-                    }
-                  >
-                    <span className={`dx-num n${i + 1}`}>0{i + 1}</span>
-                    <span className="dx-step-name">
-                      <strong>{f.name}</strong> · {pctOf(rs.length, base)} del total
-                      <span className="muted">{f.about}</span>
-                    </span>
-                    <span className="dx-step-fig">
-                      <small>Solicitudes</small>
-                      <strong>
-                        {rs.length} <span className="muted">({sum(rs, (r) => r.participants)} al.)</span>
-                      </strong>
-                    </span>
-                    <span className="dx-step-fig">
-                      <small>Volumen MXN</small>
-                      <strong className="dx-money">{money.format(sum(rs, (r) => num(r.volumeMxn)))}</strong>
-                    </span>
-                  </button>
-                </li>
+                <div key={s.key} className="hbar" title={`${s.label}: ${rs.length}`}>
+                  <span>{s.label}</span>
+                  <span className="track">
+                    <span className={`fill st-${s.key}`} style={{ width: `${(rs.length / max) * 100}%` }} />
+                  </span>
+                  <strong className="num">
+                    {rs.length} <span className="muted">({sum(rs, (r) => r.participants)} al.)</span>
+                  </strong>
+                </div>
               );
             })}
-          </ol>
+          </section>
+          <section className="card" aria-labelledby="volumen">
+            <h2 id="volumen">Volumen{showCommission ? ' y comisión' : ''} por solicitud (MXN)</h2>
+            <p className="muted">
+              Presupuesto del colegio contra volumen cotizado
+              {showCommission ? ' y comisión proyectada (solo la ve quien ve costos)' : ''}. Las 8 de mayor
+              volumen.
+            </p>
+            <VolumeChart rows={rows} showCommission={showCommission} />
+          </section>
         </div>
-      </section>
+      )}
+      {tab === 'tendencia' && <Trend rows={rows} to={to} />}
+      {tab === 'expedientes' && (
+        <>
+          <section className="card dx-filter" aria-label="Filtro de expedientes">
+            <div className="tabs" role="group" aria-label="Etapa" style={{ margin: 0 }}>
+              {FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={filter === f.key}
+                  onClick={() => setFilter(f.key)}
+                >
+                  {f.label} ({rows.filter(f.test).length})
+                </button>
+              ))}
+              {filter.startsWith('STEP') && (
+                <button type="button" aria-pressed onClick={() => setFilter('ALL')}>
+                  Etapa {FUNNEL[Number(filter.slice(4)) - 1]!.name} ✕
+                </button>
+              )}
+            </div>
+            <input
+              type="search"
+              aria-label="Buscar expediente"
+              placeholder="Buscar folio, colegio o destino…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </section>
 
-      <div className="dx-two">
-        <section className="card" aria-labelledby="por-estado">
-          <h2 id="por-estado">Solicitudes por estado operativo</h2>
-          <p className="muted">Expedientes del periodo y sus alumnos por etapa del ciclo comercial.</p>
-          {STATES.map((s) => {
-            const rs = rows.filter(s.test);
-            const max = Math.max(1, ...STATES.map((x) => rows.filter(x.test).length));
-            return (
-              <div key={s.key} className="hbar" title={`${s.label}: ${rs.length}`}>
-                <span>{s.label}</span>
-                <span className="track">
-                  <span className={`fill st-${s.key}`} style={{ width: `${(rs.length / max) * 100}%` }} />
-                </span>
-                <strong className="num">
-                  {rs.length} <span className="muted">({sum(rs, (r) => r.participants)} al.)</span>
-                </strong>
+          <section className="card dx-table" aria-labelledby="expedientes">
+            <div className="dx-sechead">
+              <div>
+                <h2 id="expedientes">Expedientes recientes ({shown.length})</h2>
+                <p className="muted">Abre la ficha para cotizar, comparar escenarios o autorizar.</p>
               </div>
-            );
-          })}
-        </section>
-        <section className="card" aria-labelledby="volumen">
-          <h2 id="volumen">Volumen{showCommission ? ' y comisión' : ''} por solicitud (MXN)</h2>
-          <p className="muted">
-            Presupuesto del colegio contra volumen cotizado
-            {showCommission ? ' y comisión proyectada (solo la ve quien ve costos)' : ''}. Las 8 de mayor
-            volumen.
-          </p>
-          <VolumeChart rows={rows} showCommission={showCommission} />
-        </section>
-      </div>
-
-      <Trend rows={rows} to={to} />
-
-      <section className="card dx-filter" aria-label="Filtro de expedientes">
-        <div className="tabs" role="group" aria-label="Etapa" style={{ margin: 0 }}>
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label} ({rows.filter(f.test).length})
-            </button>
-          ))}
-          {filter.startsWith('STEP') && (
-            <button type="button" aria-pressed onClick={() => setFilter('ALL')}>
-              Etapa {FUNNEL[Number(filter.slice(4)) - 1]!.name} ✕
-            </button>
-          )}
-        </div>
-        <input
-          type="search"
-          aria-label="Buscar expediente"
-          placeholder="Buscar folio, colegio o destino…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </section>
-
-      <section className="dx-kpis" aria-label="Indicadores">
-        {kpis.map(([label, value, hint, tone]) => (
-          <div key={label} className="card">
-            <div className="muted">{label}</div>
-            <div className={`dx-kpi ${tone ?? ''}`}>{value}</div>
-            <div className="muted">{hint}</div>
-          </div>
-        ))}
-      </section>
-
-      <section className="card dx-table" aria-labelledby="expedientes">
-        <div className="dx-sechead">
-          <div>
-            <h2 id="expedientes">Expedientes recientes ({shown.length})</h2>
-            <p className="muted">Abre la ficha para cotizar, comparar escenarios o autorizar.</p>
-          </div>
-          <div className="tabs" role="group" aria-label="Vista" style={{ margin: 0 }}>
-            <button type="button" aria-pressed={view === 'ROWS'} onClick={() => setView('ROWS')}>
-              Filas
-            </button>
-            <button type="button" aria-pressed={view === 'CARDS'} onClick={() => setView('CARDS')}>
-              Tarjetas
-            </button>
-          </div>
-        </div>
-        {shown.length === 0 ? (
-          <p className="muted">
-            {rows.length ? 'Nada coincide con el filtro.' : 'No hay solicitudes en el periodo.'}
-          </p>
-        ) : view === 'ROWS' ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Folio</th>
-                  <th>Grupo / institución</th>
-                  <th>Oficina</th>
-                  <th>Destino</th>
-                  <th className="num">Participantes</th>
-                  <th className="num">Escenarios</th>
-                  <th>Entrega límite</th>
-                  <th>Etapa</th>
-                  <th>Acción</th>
-                </tr>
-              </thead>
-              <tbody>
+              <div className="tabs" role="group" aria-label="Vista" style={{ margin: 0 }}>
+                <button type="button" aria-pressed={view === 'ROWS'} onClick={() => setView('ROWS')}>
+                  Filas
+                </button>
+                <button type="button" aria-pressed={view === 'CARDS'} onClick={() => setView('CARDS')}>
+                  Tarjetas
+                </button>
+              </div>
+            </div>
+            {shown.length === 0 ? (
+              <p className="muted">
+                {rows.length ? 'Nada coincide con el filtro.' : 'No hay solicitudes en el periodo.'}
+              </p>
+            ) : view === 'ROWS' ? (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Folio</th>
+                      <th>Grupo / institución</th>
+                      <th>Oficina</th>
+                      <th>Destino</th>
+                      <th className="num">Participantes</th>
+                      <th className="num">Escenarios</th>
+                      <th>Entrega límite</th>
+                      <th>Etapa</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => (
+                      <tr key={r.id}>
+                        <td>
+                          <Link href={`/solicitudes/${r.id}`}>{r.folio}</Link>
+                        </td>
+                        <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
+                          <strong>{r.clientName ?? r.groupName}</strong>
+                          <div className="muted">
+                            {r.clientName ? `${r.groupName} · ` : ''}
+                            {r.program ?? 'Sin programa'}
+                          </div>
+                        </td>
+                        <td>{r.officeCode}</td>
+                        <td>
+                          {r.city}, {r.countryCode}
+                        </td>
+                        <td className="num">
+                          {r.participants} + {r.chaperones} chap.
+                        </td>
+                        <td className="num">{r.scenarios}</td>
+                        <td>{fmtDate(r.dueDate)}</td>
+                        <td style={{ whiteSpace: 'normal', minWidth: 140 }}>{STAGE_LABEL(r)}</td>
+                        <td>
+                          <Link className="button secondary dx-act" href={`/solicitudes/${r.id}`}>
+                            Ficha
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="wcards compact">
                 {shown.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <Link href={`/solicitudes/${r.id}`}>{r.folio}</Link>
-                    </td>
-                    <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
-                      <strong>{r.clientName ?? r.groupName}</strong>
-                      <div className="muted">
-                        {r.clientName ? `${r.groupName} · ` : ''}
-                        {r.program ?? 'Sin programa'}
-                      </div>
-                    </td>
-                    <td>{r.officeCode}</td>
-                    <td>
+                  <Link key={r.id} href={`/solicitudes/${r.id}`} className="card dx-card">
+                    <div className="eyebrow">
+                      {r.folio}
+                      {'\u2003'}
+                      {r.officeCode}
+                    </div>
+                    <strong>{r.clientName ?? r.groupName}</strong>
+                    <div className="muted">
                       {r.city}, {r.countryCode}
-                    </td>
-                    <td className="num">
-                      {r.participants} + {r.chaperones} chap.
-                    </td>
-                    <td className="num">{r.scenarios}</td>
-                    <td>{fmtDate(r.dueDate)}</td>
-                    <td style={{ whiteSpace: 'normal', minWidth: 140 }}>{STAGE_LABEL(r)}</td>
-                    <td>
-                      <Link className="button secondary dx-act" href={`/solicitudes/${r.id}`}>
-                        Ficha →
-                      </Link>
-                    </td>
-                  </tr>
+                      {'\u2003'}
+                      {r.participants} + {r.chaperones} chap.{'\u2003'}
+                      {r.scenarios} esc.
+                    </div>
+                    <div className="muted">Entrega: {fmtDate(r.dueDate)}</div>
+                    <span className="badge">{STAGE_LABEL(r)}</span>
+                  </Link>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="wcards compact">
-            {shown.map((r) => (
-              <Link key={r.id} href={`/solicitudes/${r.id}`} className="card dx-card">
-                <div className="eyebrow">
-                  {r.folio} · {r.officeCode}
-                </div>
-                <strong>{r.clientName ?? r.groupName}</strong>
-                <div className="muted">
-                  {r.city}, {r.countryCode} · {r.participants} + {r.chaperones} chap. · {r.scenarios} esc.
-                </div>
-                <div className="muted">Entrega: {fmtDate(r.dueDate)}</div>
-                <span className="badge">{STAGE_LABEL(r)}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </>
   );
 }

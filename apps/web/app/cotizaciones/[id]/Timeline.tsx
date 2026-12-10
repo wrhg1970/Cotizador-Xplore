@@ -254,7 +254,11 @@ export function Timeline({ data, folio }: { data: TimelineData | null; folio: st
                     {e.title}
                     {e.transition && ` (${e.transition.join(' → ')})`}
                   </td>
-                  <td>{e.detail}</td>
+                  <td>
+                    <span className="clamp1" title={e.detail}>
+                      {e.detail}
+                    </span>
+                  </td>
                   <td>{e.actor}</td>
                   <td>
                     <code>{e.id.slice(0, 8)}</code>
