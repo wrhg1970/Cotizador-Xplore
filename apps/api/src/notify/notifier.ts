@@ -47,7 +47,7 @@ export class SmtpMailer implements Mailer {
 
 export type Notice =
   | { kind: 'ASSIGNED'; requestId: string }
-  | { kind: 'REVIEW_REQUESTED' | 'RETURNED' | 'APPROVED' | 'ACCEPTED'; versionId: string };
+  | { kind: 'REVIEW_REQUESTED' | 'RETURNED' | 'APPROVED' | 'TO_ACCEPT' | 'ACCEPTED'; versionId: string };
 
 const COPY: Record<Notice['kind'], { subject: string; line: string }> = {
   ASSIGNED: { subject: 'Te asignaron la solicitud', line: 'Te asignaron una solicitud para cotizar.' },
@@ -61,7 +61,11 @@ const COPY: Record<Notice['kind'], { subject: string; line: string }> = {
   },
   APPROVED: {
     subject: 'Cotización autorizada',
-    line: 'La cotización fue autorizada y ya puede enviarse al cliente.',
+    line: 'La cotización fue autorizada; se envía al cliente cuando quien la solicitó la acepte.',
+  },
+  TO_ACCEPT: {
+    subject: 'Revisa y acepta la cotización',
+    line: 'La cotización que solicitaste fue autorizada. Revísala y acéptala, o pide revisión, para que pueda enviarse al cliente.',
   },
   ACCEPTED: {
     subject: 'El colegio aceptó la propuesta',
@@ -95,6 +99,9 @@ export class Notifier {
   // shortcut: sent in-process after commit with no retry; a lost notice is not recovered. Add a queue if that matters.
   /** Email and device push; resolves once sent (or skipped), never rejects, so callers can fire and forget. */
   async notify(notice: Notice, actorId: string): Promise<void> {
+    // Will (2026-12-14): once approved, whoever requested it gets its own email to review and accept it.
+    if (notice.kind === 'APPROVED')
+      await this.notify({ kind: 'TO_ACCEPT', versionId: notice.versionId }, actorId);
     try {
       const target = await this.target(notice);
       if (!target) return;
@@ -155,10 +162,26 @@ export class Notifier {
     }
     const v = await this.prisma.quoteVersion.findUnique({
       where: { id: notice.versionId },
-      select: { id: true, createdById: true, scenario: { select: { request: true } } },
+      select: {
+        id: true,
+        createdById: true,
+        requesterAcceptedAt: true,
+        scenario: { select: { request: true } },
+      },
     });
     if (!v) return null;
     const r = v.scenario.request;
+    if (notice.kind === 'TO_ACCEPT')
+      // Already accepted (he signed it himself): nothing to ask. The proposal view opens even without cost access.
+      return v.requesterAcceptedAt
+        ? null
+        : {
+            officeId: r.officeId,
+            folio: r.folio,
+            groupName: r.groupName,
+            path: `/cotizaciones/${v.id}/propuesta`,
+            userIds: [r.requesterId],
+          };
     const quoters = [v.createdById, ...(r.assigneeId ? [r.assigneeId] : [])];
     const userIds =
       notice.kind === 'REVIEW_REQUESTED'
