@@ -92,66 +92,42 @@ export function WeTravelTrip({
           <strong>
             {preview.mode === 'update' ? 'Actualizar viaje en WeTravel' : 'Crear viaje en WeTravel'}
           </strong>
-          <table className="tray">
-            <tbody>
-              <tr>
-                <td>Nombre</td>
-                <td>{preview.title}</td>
-              </tr>
-              <tr>
-                <td>Fechas</td>
-                <td>
-                  {fmtDate(preview.startDate)} → {fmtDate(preview.endDate)}
-                </td>
-              </tr>
-              <tr>
-                <td>Destino</td>
-                <td>{preview.destination}</td>
-              </tr>
-              <tr>
-                <td>Precio por estudiante</td>
-                <td>
-                  <b>
-                    {preview.currency} {n(preview.price)}
-                  </b>{' '}
-                  (sin centavos)
-                </td>
-              </tr>
-              <tr>
-                <td>Plan de pagos</td>
-                <td>
-                  {preview.deposit === null
-                    ? 'Pago único'
-                    : `Inscripción ${preview.currency} ${n(preview.deposit)} · ${preview.installments} pagos`}
-                </td>
-              </tr>
-              <tr>
-                <td>Cupo</td>
-                <td>{preview.maxPeople} estudiantes</td>
-              </tr>
-              <tr>
-                <td>Fotos · Itinerario</td>
-                <td>
-                  {preview.photos} fotos · {preview.days} días
-                </td>
-              </tr>
-              <tr>
-                <td>Incluye / No incluye</td>
-                <td>
-                  {preview.includes} / {preview.excludes} renglones
-                </td>
-              </tr>
-              <tr>
-                <td>Visible</td>
-                <td>Privado (solo con la liga)</td>
-              </tr>
-            </tbody>
-          </table>
+          <span>
+            <b className="wt-price">
+              {preview.currency} {n(preview.price)}
+            </b>{' '}
+            <span className="muted">por estudiante</span>
+          </span>
+          <span className="muted">
+            {fmtDate(preview.startDate)} – {fmtDate(preview.endDate)} · {preview.maxPeople} cupos ·{' '}
+            {preview.deposit === null ? 'pago único' : `inscripción + ${preview.installments} pagos`} ·{' '}
+            {preview.photos} fotos · privado
+          </span>
+          <details>
+            <summary>Ver detalle</summary>
+            <dl className="wt-kv">
+              <dt>Nombre</dt>
+              <dd>{preview.title}</dd>
+              <dt>Destino</dt>
+              <dd>{preview.destination}</dd>
+              <dt>Plan</dt>
+              <dd>
+                {preview.deposit === null
+                  ? 'Pago único'
+                  : `Inscripción ${preview.currency} ${n(preview.deposit)} · ${preview.installments} pagos`}
+              </dd>
+              <dt>Itinerario</dt>
+              <dd>{preview.days} días</dd>
+              <dt>Incluye / No</dt>
+              <dd>
+                {preview.includes} / {preview.excludes}
+              </dd>
+            </dl>
+          </details>
           <small className="muted">
-            No se mandan costos, márgenes, comisiones ni conceptos internos. WeTravel publica el viaje en
-            cuanto se {preview.mode === 'update' ? 'actualiza' : 'crea'}.
+            Sin costos ni comisiones. Se publica al {preview.mode === 'update' ? 'actualizarlo' : 'crearlo'}.
           </small>
-          <span className="row">
+          <span className="wt-actions">
             <button type="button" className="wt" disabled={busy} onClick={() => void save()}>
               {busy ? 'Enviando…' : preview.mode === 'update' ? 'Actualizar viaje' : 'Crear viaje'}
             </button>
