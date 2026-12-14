@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { atGroupSize, calculateQuote, D, freePlaces, type QuoteInput, safeDivide } from '@ee/quote-engine';
+import {
+  atGroupSize,
+  calculateQuote,
+  D,
+  freePlaces,
+  marginForPrice,
+  type QuoteInput,
+  safeDivide,
+} from '@ee/quote-engine';
 import { downloadCsv } from '../../lib/csv';
 import type { QuoteDto } from '../../lib/types';
 import { thousands } from '../../lib/format';
@@ -21,20 +29,46 @@ function at(input: QuoteInput, participants: number, studentsPerFreePlace?: numb
   };
 }
 
-/** Stress test: fewer paying students or another % de comisión; the price follows, like the sheet. */
-export function Sensitivity({ input, d }: { input: QuoteInput; d: QuoteDto }) {
+/**
+ * Stress test: fewer paying students, another % de comisión or a hand-typed final price (then the %
+ * follows, like the sheet's "Precio final por estudiante").
+ */
+export function Sensitivity({
+  input,
+  d,
+  editable,
+  onApply,
+}: {
+  input: QuoteInput;
+  d: QuoteDto;
+  editable: boolean;
+  onApply: (price: string) => void;
+}) {
   const base = d.participants;
   // Exact %, so the simulator starts on today's price; the slider then moves in 0.5 steps.
   const basePct = input.targetMarginRate.mul(100).toNumber();
   // null = follow the scenario's own value while it is still being edited.
   const [studentsSet, setStudents] = useState<number | null>(null);
   const [pctSet, setPct] = useState<number | null>(null);
+  // Whole units only: the engine rounds the price up, so a typed decimal could never be hit.
+  const [manual, setManual] = useState('');
   const students = studentsSet ?? base;
-  const pct = pctSet ?? basePct;
   const cur = d.saleCurrency;
   const rate = cur !== 'MXN' && d.mxnRate ? new D(d.mxnRate) : null;
   const price = calculateQuote(input).pricePerParticipant;
-  const now = at({ ...input, targetMarginRate: new D(pct).div(100) }, students);
+  const typed = /^[1-9]\d*$/.test(manual.replace(/,/g, '')) ? new D(manual.replace(/,/g, '')) : null;
+  let manualRate: Dec | null = null;
+  let manualError: string | null = null;
+  if (typed) {
+    const sized = at(input, students);
+    try {
+      manualRate = marginForPrice(sized, typed);
+    } catch {
+      manualError = `Queda debajo del costo (${thousands(n2(sized.costPerParticipant))} ${cur}).`;
+    }
+  }
+  const pct = manualRate ? manualRate.mul(100).toNumber() : (pctSet ?? basePct);
+  const now = at({ ...input, targetMarginRate: manualRate ?? new D(pct).div(100) }, students);
   const diff = now.pricePerParticipant.minus(price);
   const m = (x: Dec) => thousands(n2(x));
   const mxn = (x: Dec) => rate && <small>≈ {m(x.mul(rate))} MXN</small>;
@@ -46,8 +80,8 @@ export function Sensitivity({ input, d }: { input: QuoteInput; d: QuoteDto }) {
         Variación de aforo y de % de comisión
       </h2>
       <p className="muted" style={{ margin: '4px 0 12px' }}>
-        Qué pasa con el precio por estudiante y la comisión si se inscriben menos estudiantes o se ajusta el %
-        de comisión. Nada se guarda.
+        Mueve el aforo o el % de comisión, o escribe el precio final que quieres cobrar. Nada se guarda hasta
+        que lo apliques al escenario.
       </p>
       <div className="sim">
         <div className="sliders">
@@ -73,8 +107,8 @@ export function Sensitivity({ input, d }: { input: QuoteInput; d: QuoteDto }) {
           <label>
             <span className="row" style={{ justifyContent: 'space-between' }}>
               % de comisión
-              <strong>
-                {pct.toFixed(1)}% (base {basePct.toFixed(1)}%)
+              <strong className={manualRate ? 'edited' : undefined}>
+                {manualRate ? pct.toFixed(2) : pct.toFixed(1)}% (base {basePct.toFixed(1)}%)
               </strong>
             </span>
             <input
@@ -83,7 +117,10 @@ export function Sensitivity({ input, d }: { input: QuoteInput; d: QuoteDto }) {
               max={Math.max(40, Math.ceil(basePct))}
               step={0.5}
               value={pct}
-              onChange={(e) => setPct(Number(e.target.value))}
+              onChange={(e) => {
+                setPct(Number(e.target.value));
+                setManual('');
+              }}
             />
             <span className="scale">
               <span>0%</span>
@@ -91,11 +128,57 @@ export function Sensitivity({ input, d }: { input: QuoteInput; d: QuoteDto }) {
               <span>{Math.max(40, Math.ceil(basePct))}%</span>
             </span>
           </label>
+          <div className="manual-price">
+            <label>
+              Precio manual por estudiante
+              <span className="row" style={{ gap: 6 }}>
+                <input
+                  inputMode="numeric"
+                  placeholder={thousands(price.toFixed(0))}
+                  value={manual}
+                  onChange={(e) => setManual(e.target.value)}
+                  aria-describedby="manual-help"
+                />
+                {cur}
+                {manual && (
+                  <button type="button" className="secondary small" onClick={() => setManual('')}>
+                    ↺ Calculado
+                  </button>
+                )}
+              </span>
+            </label>
+            <small id="manual-help" className={manualError ? 'bad' : undefined}>
+              {manualError ??
+                (manual && !typed
+                  ? 'Escribe un precio entero, sin decimales.'
+                  : `Calculado: ${thousands(price.toFixed(0))} ${cur}. El % de comisión se ajusta solo para llegar a este precio.`)}
+            </small>
+            {editable && manualRate && (
+              <span className="row" style={{ gap: 6, marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="small"
+                  disabled={students !== base}
+                  onClick={() => {
+                    onApply(typed!.toString());
+                    setManual('');
+                  }}
+                >
+                  Aplicar al escenario
+                </button>
+                <small>
+                  {students === base
+                    ? `Cambia el % de comisión a ${pct.toFixed(2)}%; luego Guardar (se piden firmas de nuevo).`
+                    : `Regresa el aforo a ${base} para aplicarlo.`}
+                </small>
+              </span>
+            )}
+          </div>
         </div>
         <dl className="kpis">
           <div>
             <dt>Precio por estudiante</dt>
-            <dd>
+            <dd className={manualRate ? 'edited' : undefined}>
               {m(now.pricePerParticipant)} {cur}
             </dd>
             {mxn(now.pricePerParticipant)}

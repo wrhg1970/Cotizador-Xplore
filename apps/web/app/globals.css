@@ -2081,6 +2081,25 @@ td.strong {
 .kpis small {
   color: var(--muted);
 }
+.manual-price {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.manual-price input {
+  width: 110px;
+  text-align: right;
+}
+.manual-price small {
+  color: var(--muted);
+}
+.manual-price .bad {
+  color: var(--danger);
+}
+.sim .edited {
+  color: var(--accent);
+}
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));

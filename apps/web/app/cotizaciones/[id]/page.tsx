@@ -819,7 +819,18 @@ export default function QuoteEditorPage() {
           <div {...tabProps('volumen')}>
             {live.ok ? (
               <>
-                <Sensitivity input={live.input} d={draft} />
+                <Sensitivity
+                  input={live.input}
+                  d={draft}
+                  editable={editable}
+                  onApply={(price) => {
+                    setTargetPrice(price);
+                    setByPrice(true);
+                    setNotice(
+                      `Precio final fijado en ${price} ${draft.saleCurrency}; guarda para conservarlo.`,
+                    );
+                  }}
+                />
                 <VolumeMatrix
                   input={live.input}
                   d={draft}
