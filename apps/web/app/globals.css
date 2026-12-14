@@ -1882,17 +1882,47 @@ button.wt {
   border-color: #ec6206;
   color: #fff;
 }
+/* Option B (Will, 2026-12-14): one-line summary that fits the 280 px rail; details on demand. */
 .wt-preview {
   flex-basis: 100%;
+  min-width: 0;
   display: grid;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 4px;
+  padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-left: 3px solid #ec6206;
+  border-radius: 10px;
+  font-size: var(--fs-sm);
 }
-.wt-preview td:first-child {
+.wt-preview .wt-price {
+  font-size: 1rem;
+}
+.wt-preview summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+.wt-kv {
+  margin: 4px 0 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+}
+.wt-kv dt {
   color: var(--muted);
-  width: 170px;
+}
+.wt-kv dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.wt-actions {
+  display: flex;
+  gap: 6px;
+}
+.wt-actions button {
+  flex: 1;
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
 }
 .auth-strip button.link,
 .send-box button.link {
