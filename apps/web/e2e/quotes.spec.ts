@@ -114,6 +114,16 @@ test('quoter builds Finance sheet "Opción 1" and duplicates it', async ({ brows
   await expect(sim).toContainText('5,269.00 EUR');
   await expect(sim).toContainText('+69.00 EUR vs precio actual (5,200.00)');
   await expect(sim).toContainText('Comisión del grupo: 10,540.00 EUR');
+  // Hand-typed final price: the % follows (1 − 4215 / 5000 = 15.70%); below cost it says so.
+  const manual = sim.getByLabel('Precio manual por estudiante');
+  await manual.fill('5,000');
+  await expect(sim).toContainText('15.70% (base');
+  await expect(sim).toContainText('−200.00 EUR vs precio actual (5,200.00)');
+  await expect(sim.getByRole('button', { name: 'Aplicar al escenario' })).toBeEnabled();
+  await manual.fill('4000');
+  await expect(sim).toContainText('Queda debajo del costo (4,215.00 EUR).');
+  await sim.getByRole('button', { name: '↺ Calculado' }).click();
+  await expect(manual).toHaveValue('');
   await page.getByLabel('Mostrar al colegio el precio por rango').check();
   await page.getByRole('tab', { name: 'Propuesta' }).click();
   await page.getByRole('button', { name: 'Itinerario', exact: true }).click();
