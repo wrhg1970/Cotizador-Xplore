@@ -143,6 +143,10 @@ describe('email notices', () => {
     await vi.waitFor(() => expect(to(u.quoter.email)).toHaveLength(3));
     expect(to(u.quoter.email)[2]!.subject).toBe(`Cotización autorizada ${q.folio}`);
     expect(to(u.approver.email)).toHaveLength(2); // second review request, nothing for approving
+    // Will (2026-12-14): the advisor who requested it is asked to review and accept it.
+    await vi.waitFor(() => expect(to(u.advisor.email)).toHaveLength(1));
+    expect(to(u.advisor.email)[0]!.subject).toBe(`Revisa y acepta la cotización ${q.folio}`);
+    expect(to(u.advisor.email)[0]!.text).toContain(`/cotizaciones/${q.quoteId}/propuesta`);
 
     // No money, margins or reviewer comments ever leave the app.
     for (const m of mailer.sent) expect(m.text).not.toMatch(/98765|98,765|margen|25%|MXN|\$/);
