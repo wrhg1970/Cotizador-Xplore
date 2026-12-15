@@ -4990,11 +4990,62 @@ button.req-link.end:not(:disabled):hover {
   color: var(--accent-strong);
   font-weight: 500;
 }
+/* Inicio > Filas (Will 2026-12-14, opción B con íconos): fixed columns, one-line rows, icon actions always in view. */
+.work-table table {
+  table-layout: fixed;
+}
+.work-table col.c-grp {
+  width: 34%;
+}
+.work-table col.c-dest {
+  width: 140px;
+}
+.work-table col.c-st {
+  width: 104px;
+}
+.work-table col.c-go {
+  width: 104px;
+}
+.work-table .cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .work-table td.go {
   text-align: right;
+  white-space: nowrap;
 }
-.work-table td.go .req-link + .req-link {
-  margin-left: 14px;
+.work-table .act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--r-ctl, 6px);
+  color: var(--muted);
+  vertical-align: middle;
+}
+.work-table .act .li {
+  margin: 0;
+}
+.work-table .act:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.work-table .act.main {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.work-table .act.main:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.work-table .act:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* Long change lists in the logs: one line, full text on hover. */
