@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { api, errorText } from '../lib/api';
 import type { RequestStatus } from '@ee/contracts';
 import { fmtDate, requestLabel, STATUS_LABEL } from '../lib/types';
-import { LineIcon } from '../LineIcon';
+import { LineIcon, type LineIconName } from '../LineIcon';
 import { DEFAULT_OFFICE_VIEW, OfficeFilter, visibleOffices } from '../OfficeFilter';
 
 type TaskKind =
@@ -76,6 +76,17 @@ const TASK_LABEL: Record<TaskKind, string> = {
   ACCEPT: 'Por aceptar',
   SEND: 'Enviar propuesta al colegio',
   RECORD_OUTCOME: 'Registrar respuesta del colegio',
+};
+
+const TASK_ICON: Record<TaskKind, LineIconName> = {
+  SUBMIT_REQUEST: 'send',
+  ASSIGN: 'users',
+  QUOTE: 'pencil',
+  FIX_QUOTE: 'pencil',
+  APPROVE: 'check',
+  ACCEPT: 'check',
+  SEND: 'send',
+  RECORD_OUTCOME: 'award',
 };
 
 const TASK_HINT: Record<TaskKind, string> = {
@@ -241,6 +252,13 @@ function WorkTable({ rows, tasksOf }: { rows: WorkRequest[]; tasksOf: (id: strin
   return (
     <div className="card table-wrap work-table">
       <table>
+        <colgroup>
+          <col className="c-grp" />
+          <col className="c-dest" />
+          <col className="c-st" />
+          <col />
+          <col className="c-go" />
+        </colgroup>
         <thead>
           <tr>
             <th>Grupo</th>
@@ -257,10 +275,14 @@ function WorkTable({ rows, tasksOf }: { rows: WorkRequest[]; tasksOf: (id: strin
             const tasks = tasksOf(r.id);
             const stage = STAGES[r.stage - 1]!;
             const won = r.status === 'WON';
+            const group = r.clientName ? `${r.clientName}, ${r.groupName}` : r.groupName;
+            const next = tasks.length ? TASK_HINT[tasks[0]!.kind] : won ? 'Viaje vendido.' : stage.waiting;
             return (
               <tr key={r.id} aria-label={`${r.folio} ${r.groupName}`}>
                 <td>
-                  <strong>{r.clientName ? `${r.clientName}, ${r.groupName}` : r.groupName}</strong>
+                  <strong className="cut" title={group}>
+                    {group}
+                  </strong>
                   <div className="sub">
                     <span>{r.folio}</span>
                     <span>
@@ -277,30 +299,45 @@ function WorkTable({ rows, tasksOf }: { rows: WorkRequest[]; tasksOf: (id: strin
                   <span className={`badge step-${won ? 5 : r.stage}`}>{won ? 'Vendida' : stage.name}</span>
                 </td>
                 <td className={tasks.length ? 'need' : 'muted'}>
-                  {tasks.length ? TASK_HINT[tasks[0]!.kind] : won ? 'Viaje vendido.' : stage.waiting}
+                  <span className="cut" title={next}>
+                    {next}
+                  </span>
                 </td>
                 <td className="go">
+                  {tasks.map((t) => {
+                    const text = `${TASK_LABEL[t.kind]}${t.quoteLabel ? ` (${t.quoteLabel})` : ''}`;
+                    return (
+                      <Link
+                        key={`${t.kind}-${t.quoteId ?? ''}`}
+                        className="act main"
+                        href={taskHref(t)}
+                        aria-label={text}
+                        title={text}
+                      >
+                        <LineIcon name={TASK_ICON[t.kind]} />
+                      </Link>
+                    );
+                  })}
                   {r.proposalQuoteId && (
                     <a
-                      className="req-link"
+                      className="act"
                       href={`/cotizaciones/${r.proposalQuoteId}/propuesta`}
                       target="_blank"
                       rel="noopener"
+                      aria-label="Ver propuesta"
+                      title="Ver propuesta"
                     >
-                      Ver propuesta
+                      <LineIcon name="eye" />
                     </a>
                   )}
-                  {tasks.map((t) => (
-                    <Link key={`${t.kind}-${t.quoteId ?? ''}`} className="req-link main" href={taskHref(t)}>
-                      {TASK_LABEL[t.kind]}
-                      {t.quoteLabel ? ` (${t.quoteLabel})` : ''}
-                    </Link>
-                  ))}
-                  {!tasks.length && (
-                    <Link className="req-link" href={`/solicitudes/${r.id}`}>
-                      {won ? 'Ver cierre y plan de pagos' : 'Ver solicitud'}
-                    </Link>
-                  )}
+                  <Link
+                    className="act"
+                    href={`/solicitudes/${r.id}`}
+                    aria-label={won ? 'Ver cierre y plan de pagos' : 'Ver solicitud'}
+                    title={won ? 'Ver cierre y plan de pagos' : 'Ver solicitud'}
+                  >
+                    <LineIcon name="folder" />
+                  </Link>
                 </td>
               </tr>
             );
