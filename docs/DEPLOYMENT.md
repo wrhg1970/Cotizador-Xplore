@@ -31,6 +31,7 @@ Todas van en el gestor de secretos del proveedor, nunca en la imagen ni en el re
 - `API_PUBLIC_URL` y `WEB_ORIGIN`: la URL pública, por ejemplo `https://cotizador.estudiantesembajadores.com` en ambas si web y API comparten dominio (recomendado).
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - `ALLOWED_GOOGLE_DOMAINS`: dominios de Google Workspace de Estudiantes Embajadores, separados por coma (los de otras agencias se registran en Administración → Agencias).
+  Hoy, en `.github/workflows/deploy.yml`: `estudiantesembajadores.com,letsgotravel.mx,lgtravel.mx,xploretogether.travel,icsmexico.com` (dominios del grupo). Si alguno es de otra organización de Workspace, la pantalla de consentimiento debe estar en «Externo» (ver «Login de otras agencias»).
 - `SESSION_SECRET`: `openssl rand -hex 32`.
 - `SESSION_IDLE_MINUTES` (opcional, 5 a 720, por defecto 120): minutos sin actividad antes de cerrar la sesión.
 - `VERTEX_PROJECT` (opcional): proyecto de Google Cloud para el importador con IA; sin él, el importador responde 503. `VERTEX_LOCATION` (por defecto `global`) y `VERTEX_MODEL` (por defecto `gemini-3.8-flash`). `deploy.sh` lo configura solo y da a la cuenta de servicio el rol `roles/aiplatform.user`.
@@ -172,7 +173,7 @@ Primer despliegue de producción (crea la BD vacía, corre migraciones y da de a
 ```sh
 cd ~/Cotizador-Xplore && git pull
 ENV=prod PROJECT_ID=xploretogether-cotizador \
-ALLOWED_GOOGLE_DOMAINS=estudiantesembajadores.com \
+ALLOWED_GOOGLE_DOMAINS=estudiantesembajadores.com,letsgotravel.mx,lgtravel.mx,xploretogether.travel,icsmexico.com \
 SMTP_USER=cotizador@estudiantesembajadores.com \
 SEED_OFFICE_CODE=CORP SEED_OFFICE_NAME="Corporativo Nuevo León" \
 SEED_ADMIN_EMAIL=<correo-del-admin> SEED_ADMIN_NAME="<nombre>" \

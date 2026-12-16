@@ -20,7 +20,7 @@ concurrency:
 env:
   PROJECT_ID: xploretogether-cotizador
   REGION: us-central1
-  ALLOWED_GOOGLE_DOMAINS: estudiantesembajadores.com
+  ALLOWED_GOOGLE_DOMAINS: estudiantesembajadores.com,letsgotravel.mx,lgtravel.mx,xploretogether.travel,icsmexico.com
   SMTP_USER: cotizador@estudiantesembajadores.com
   APP_ONLY: '1'
 
