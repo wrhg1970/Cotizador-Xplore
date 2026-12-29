@@ -38,6 +38,10 @@ function writeSeen(keys: string[]) {
   }
 }
 
+/** iPhone Safari only allows notifications once the app is added to the home screen. */
+export const iosNeedsInstall = (ua: string, standalone: boolean) =>
+  /iPhone|iPad|iPod/.test(ua) && !standalone;
+
 /** Only the new items since the last check; the first check just records what is there. */
 export function newItems(data: Dashboard, seen: Set<string> | null) {
   const all = [...data.tasks, ...data.alerts];
@@ -66,10 +70,18 @@ async function subscribePush(): Promise<boolean> {
  * (no VAPID key, or an old browser) this falls back to checking every 5 minutes while the app is open.
  */
 export function WorkNotifier() {
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported' | 'install'>('default');
+  const [tipOpen, setTipOpen] = useState(false);
 
   useEffect(() => {
-    setPermission(supported() ? Notification.permission : 'unsupported');
+    const standalone = window.matchMedia('(display-mode: standalone)').matches;
+    setPermission(
+      supported()
+        ? Notification.permission
+        : iosNeedsInstall(navigator.userAgent, standalone)
+          ? 'install'
+          : 'unsupported',
+    );
     if (supported()) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   }, []);
 
@@ -102,6 +114,35 @@ export function WorkNotifier() {
     };
   }, [permission]);
 
+  // Will (2026-12-29): when blocked, or on iPhone without the app installed, say how to fix it.
+  if (permission === 'denied' || permission === 'install')
+    return (
+      <>
+        <button
+          type="button"
+          className="foot-link"
+          aria-expanded={tipOpen}
+          onClick={() => setTipOpen(!tipOpen)}
+        >
+          <LineIcon name={permission === 'denied' ? 'bellOff' : 'bell'} />
+          {permission === 'denied' ? 'Avisos bloqueados' : 'Activar avisos'}
+        </button>
+        {tipOpen && (
+          <p className="foot-tip">
+            {permission === 'denied' ? (
+              <>
+                Ábrelos en el <b>candado</b> junto a la dirección → Notificaciones → Permitir, y recarga.
+              </>
+            ) : (
+              <>
+                En iPhone: <b>Compartir → Agregar a pantalla de inicio</b>, abre la app desde ese ícono y toca
+                aquí otra vez.
+              </>
+            )}
+          </p>
+        )}
+      </>
+    );
   if (permission !== 'default') return null;
   return (
     <button
