@@ -101,8 +101,10 @@ export function ShareLinks({
                   ? `Revocada ${fmtDateTime(s.revokedAt)}`
                   : `${live ? 'Vigente' : 'Caducó'} hasta ${fmtDateTime(s.expiresAt)}`}{' '}
                 <span className="muted">
-                  · {s.viewCount} {s.viewCount === 1 ? 'vista' : 'vistas'}
-                  {s.lastViewAt && `, última ${fmtDateTime(s.lastViewAt)}`} · creó {s.createdBy.name}
+                  {'\u2003'}
+                  {s.viewCount} {s.viewCount === 1 ? 'vista' : 'vistas'}
+                  {s.lastViewAt && `, última ${fmtDateTime(s.lastViewAt)}`}
+                  {'\u2003'}creó {s.createdBy.name}
                 </span>{' '}
                 {s.acceptance && (
                   <strong>

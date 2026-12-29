@@ -84,7 +84,7 @@ export function WorkNotifier() {
       writeSeen(keys);
       const reg = await navigator.serviceWorker.ready;
       for (const i of fresh.slice(0, 5))
-        await reg.showNotification(`${i.folio} · ${i.groupName}`, {
+        await reg.showNotification(`${i.folio}\u2003${i.groupName}`, {
           body: 'detail' in i ? String(i.detail) : 'Tienes un pendiente nuevo',
           tag: key(i),
           icon: '/pwa/icon-192.png',

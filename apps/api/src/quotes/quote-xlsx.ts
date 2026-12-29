@@ -49,7 +49,7 @@ function eeSheet(wb: ExcelJS.Workbook, q: QuoteDto, req: { folio: string; groupN
     [],
     ['Folio', req.folio, '', 'Estudiantes', q.participants],
     ['Grupo', req.groupName, '', 'Chaperones de la escuela', q.chaperones],
-    ['Escenario', `${q.scenarioName} · v${q.number}`, '', 'Chaperones EE', q.staff],
+    ['Escenario', `${q.scenarioName} v${q.number}`, '', 'Chaperones EE', q.staff],
     ['Estado', STATUS[q.status] ?? q.status, '', 'Vigencia', q.validUntil],
     ['Moneda de venta', cur, '', 'Tipo de cambio a MXN', num(q.mxnRate)],
     [],

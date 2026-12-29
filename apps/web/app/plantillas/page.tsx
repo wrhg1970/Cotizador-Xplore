@@ -145,7 +145,10 @@ export default function TemplatesPage() {
                           <ul aria-label={`Conceptos de ${t.name}`}>
                             {open.lines.map((l, i) => (
                               <li key={i}>
-                                <span className="muted">{BLOCK[l.category]} · </span>
+                                <span className="muted">
+                                  {BLOCK[l.category]}
+                                  {'\u2003'}
+                                </span>
                                 {l.description}
                               </li>
                             ))}

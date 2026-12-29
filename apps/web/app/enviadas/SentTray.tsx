@@ -135,7 +135,7 @@ export function SentTray() {
           >
             {open.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.scenarioName} · v{v.number}
+                {v.scenarioName} <span className="ver">v{v.number}</span>
               </option>
             ))}
           </select>
@@ -284,15 +284,19 @@ export function SentTray() {
           {rows.map((s) => (
             <article key={s.key} className="card wcard" aria-label={s.first.request.folio}>
               <div className="eyebrow">
-                {s.first.request.folio} · {fmtDate(s.first.sentOn)}
+                {s.first.request.folio}
+                {'\u2003'}
+                {fmtDate(s.first.sentOn)}
               </div>
               <h3>{group(s.first.request)}</h3>
               <div className="muted">
-                {version(s)} · {channel(s.first)}
+                {version(s)}
+                {'\u2003'}
+                {channel(s.first)}
               </div>
               {/* Long e-mail addresses would push a phone card sideways. */}
               <div className="muted" style={{ overflowWrap: 'anywhere' }}>
-                {s.first.request.contactName ? `${s.first.request.contactName} · ` : ''}
+                {s.first.request.contactName ? `${s.first.request.contactName}\u2003` : ''}
                 {s.first.recipients ?? '—'}
               </div>
               <div className="stagebar">

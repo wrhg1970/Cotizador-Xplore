@@ -78,7 +78,7 @@ test('admin grants "Autorizar viaje"; legend shows until the trip is authorized'
   const adv = await advCtx.newPage();
   await adv.goto(`/solicitudes/${req.id}`);
   await expect(adv.getByRole('cell', { name: 'Viaje con autorización pendiente' })).toBeVisible();
-  await adv.getByRole('link', { name: 'Opción 1 · v1' }).click();
+  await adv.getByRole('link', { name: 'Opción 1 v1' }).click();
   await expect(adv.getByText('Viaje con autorización pendiente')).toHaveCount(2);
   await expect(adv.getByText('5,000.00 EUR')).toBeVisible();
 
@@ -108,7 +108,7 @@ test('admin grants "Autorizar viaje"; legend shows until the trip is authorized'
   await approved.getByRole('link', { name: 'Abrir cotización y enviar al colegio' }).click();
   await expect(apr.locator('.badge')).toHaveText('Aprobada');
   await expect(apr.getByRole('status', { name: 'Estado de autorización' })).toContainText(
-    'Autorizó · Aurora Autoriza',
+    'Autorizó Aurora Autoriza',
   );
 
   // Legend gone for the advisor.
@@ -130,7 +130,7 @@ test('admin grants "Autorizar viaje"; legend shows until the trip is authorized'
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
   // Approved: the send step is the only thing open; email is the default, another channel is one click away.
   await expect(quo.getByRole('heading', { name: 'Enviar al colegio' })).toBeVisible();
-  await expect(quo.getByRole('list', { name: 'Pasos' })).toContainText('✓ Autorizada · Aurora Autoriza');
+  await expect(quo.getByRole('list', { name: 'Pasos' })).toContainText('✓ Autorizada Aurora Autoriza');
   await expect(quo.getByRole('button', { name: 'Enviar al colegio', exact: true })).toBeVisible();
   await quo.locator('.flow').screenshot({ path: 'test-results/envio-colegio.png' });
   await quo.getByRole('button', { name: 'Solo registrar el envío' }).click();
@@ -138,6 +138,6 @@ test('admin grants "Autorizar viaje"; legend shows until the trip is authorized'
   await quo.getByLabel('Medio').selectOption({ label: 'WhatsApp' });
   await quo.getByRole('button', { name: 'Registrar envío al cliente' }).click();
   await expect(quo.locator('.badge')).toHaveText('Enviada');
-  await expect(quo.getByText(/por WhatsApp a direccion@colegio\.example · Quique/)).toBeVisible();
+  await expect(quo.getByText(/por WhatsApp a direccion@colegio\.example\s+Quique/)).toBeVisible();
   await quo.locator('.flow').screenshot({ path: 'test-results/envio-colegio-enviada.png' });
 });

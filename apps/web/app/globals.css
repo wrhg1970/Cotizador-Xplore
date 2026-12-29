@@ -5068,3 +5068,75 @@ button.outline:not(:disabled):hover,
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* Version tag next to a scenario name (Will 2026-12-29, opción A: no "·" separators). */
+.ver {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--subtle);
+  color: var(--muted);
+  vertical-align: 0.15em;
+}
+
+/* Phones (Will 2026-12-29, opción C): header first, authorization in one line that opens with «Ver»,
+   price bar pinned to the bottom. Desktop keeps the right rail. */
+.auth-line {
+  margin: 8px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+}
+.auth-line > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.auth-line > summary::-webkit-details-marker {
+  display: none;
+}
+.auth-line > summary .muted {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.auth-line > summary button {
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
+}
+.auth-line[open] > summary .link {
+  visibility: hidden;
+}
+.auth-line .auth-strip {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+@media (max-width: 1199.98px) {
+  .quote-rail {
+    display: contents;
+  }
+  .quote-rail > .auth-strip,
+  .quote-rail > .legend {
+    display: none;
+  }
+  .quote-rail > .totals-bar {
+    order: 1;
+    top: auto;
+    bottom: 0;
+    margin: 0;
+  }
+}
+@media (min-width: 1200px) {
+  .auth-line {
+    display: none;
+  }
+}

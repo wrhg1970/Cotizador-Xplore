@@ -35,7 +35,7 @@ const fx = (v: QuoteDto) =>
   v.saleCurrency !== 'MXN' && v.mxnRate
     ? `${v.mxnRate} (${v.saleCurrency})`
     : v.fxRates.length
-      ? v.fxRates.map((f) => `${f.rate} (${f.fromCurrency})`).join(' · ')
+      ? v.fxRates.map((f) => `${f.rate} (${f.fromCurrency})`).join('\u2003')
       : '—';
 const plan = (v: QuoteDto) =>
   v.paymentPlan
@@ -138,7 +138,9 @@ export default function DecisionPage() {
         <Link href="/aprobaciones">← Aprobaciones</Link>
       </p>
       <h1>
-        Dictamen · {req.folio} · {req.clientName ? `${req.clientName} — ${req.groupName}` : req.groupName}
+        Dictamen {req.folio}
+        {'\u2003'}
+        {req.clientName ? `${req.clientName} — ${req.groupName}` : req.groupName}
       </h1>
       {notice && <p role="status">{notice}</p>}
       {error && (
@@ -186,7 +188,9 @@ export default function DecisionPage() {
                         <th scope="row">
                           {s.name}
                           <div className="muted fine">
-                            v{v.number} · {QUOTE_STATUS_LABEL[v.status]}
+                            v{v.number}
+                            {'\u2003'}
+                            {QUOTE_STATUS_LABEL[v.status]}
                           </div>
                         </th>
                         <td className="num">
@@ -242,7 +246,8 @@ export default function DecisionPage() {
                 <div className="decision-head">
                   <div>
                     <div className="muted fine">
-                      Versión actual: v{v.number} · Elaboró: {s.preparedBy} ({req.office.name}) ·{' '}
+                      Versión actual: v{v.number}
+                      {'\u2003'}Elaboró: {s.preparedBy} ({req.office.name}){'\u2003'}
                       <strong>{s.policy}</strong>
                     </div>
                     <h2>
@@ -258,9 +263,9 @@ export default function DecisionPage() {
                       </div>
                     )}
                     <div className="muted fine">
-                      Precio/alumno: {amount(v.totals?.pricePerParticipant, v.saleCurrency)} · Total grupo:{' '}
-                      {amount(v.totals?.groupPrice, v.saleCurrency)} · Margen:{' '}
-                      {m === null ? '—' : rate(String(m))}
+                      Precio/alumno: {amount(v.totals?.pricePerParticipant, v.saleCurrency)}
+                      {'\u2003'}Total grupo: {amount(v.totals?.groupPrice, v.saleCurrency)}
+                      {'\u2003'}Margen: {m === null ? '—' : rate(String(m))}
                     </div>
                   </div>
                   {approver && v.status === 'APPROVED' && (
@@ -323,7 +328,7 @@ export default function DecisionPage() {
                         <li key={r.at}>
                           <span>
                             <strong>{label}</strong> (v{v.number}) por <strong>{r.reviewer}</strong>
-                            {comment && ` · ${comment}`}
+                            {comment && `\u2003${comment}`}
                           </span>
                           <span className="muted fine">{fmtDateTime(r.at)}</span>
                         </li>

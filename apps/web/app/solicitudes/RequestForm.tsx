@@ -277,7 +277,7 @@ export function RequestForm({ existing, draft }: { existing?: TravelRequestDto; 
   const saveDraft = () =>
     run(async () => {
       const row = await persist();
-      setNotice(`Guardado · ${row.folio}`);
+      setNotice(`Guardado: ${row.folio}`);
     });
 
   const register = () =>
@@ -617,7 +617,7 @@ export function RequestForm({ existing, draft }: { existing?: TravelRequestDto; 
                 <dt>Grupo / escuela</dt>
                 <dd>
                   {v('groupName')}
-                  {summary.clientName?.trim() ? ` · ${summary.clientName.trim()}` : ''}
+                  {summary.clientName?.trim() ? `\u2003${summary.clientName.trim()}` : ''}
                 </dd>
               </div>
               <div>
@@ -641,8 +641,9 @@ export function RequestForm({ existing, draft }: { existing?: TravelRequestDto; 
               <div>
                 <dt>Aforo inicial</dt>
                 <dd className={s.mono}>
-                  {summary.participants || 0} alumnos · {summary.chaperones || 0} chap. · {summary.staff || 0}{' '}
-                  staff
+                  {summary.participants || 0} alumnos{'\u2003'}
+                  {summary.chaperones || 0} chap.{'\u2003'}
+                  {summary.staff || 0} staff
                 </dd>
               </div>
               <div>
@@ -660,7 +661,8 @@ export function RequestForm({ existing, draft }: { existing?: TravelRequestDto; 
               <div>
                 <dt>Servicios</dt>
                 <dd>
-                  {included.length} incluidos · {excluded.length} no incluidos
+                  {included.length} incluidos{'\u2003'}
+                  {excluded.length} no incluidos
                 </dd>
               </div>
               <div>

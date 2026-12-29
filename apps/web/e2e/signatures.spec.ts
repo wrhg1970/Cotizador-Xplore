@@ -81,8 +81,8 @@ test('approver corrects a quote, signs it and a second approver authorizes it', 
   await expect(aur.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0); // already signed
   // Will, 2026-11-23: the state, signatures and last step sit in the header, no scrolling.
   const strip = aur.getByRole('status', { name: 'Estado de autorización' });
-  await expect(strip).toContainText('En revisión · Firmas 1/2');
-  await expect(strip).toContainText('Autorizó · Aurora Autoriza');
+  await expect(strip).toContainText('En revisión Firmas 1/2');
+  await expect(strip).toContainText('Autorizó Aurora Autoriza');
 
   // The tray shows the missing signature; Beto gives it.
   const bet = await pageFor(beto.cookie);

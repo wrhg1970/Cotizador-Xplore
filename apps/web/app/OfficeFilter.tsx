@@ -60,7 +60,9 @@ export function OfficeFilter({
         <option value="">{value.all ? 'Todas las oficinas' : 'Oficinas activas'}</option>
         {offices.map((o) => (
           <option key={o.id} value={o.id}>
-            {o.code} · {o.name}
+            {o.code}
+            {'\u2003'}
+            {o.name}
           </option>
         ))}
       </select>

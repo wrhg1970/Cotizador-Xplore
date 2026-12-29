@@ -708,7 +708,9 @@ function AdminPage() {
                       .map((o) => (
                         <tr key={o.id}>
                           <th scope="row">
-                            {o.code} · {o.name}
+                            {o.code}
+                            {'\u2003'}
+                            {o.name}
                           </th>
                           <td>
                             <input

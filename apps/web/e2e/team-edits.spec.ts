@@ -65,7 +65,7 @@ test('commercial executive edits, quoter sees orange marks and accepts', async (
   await expect(banner).toContainText('cambió 1 concepto, agregó 1 concepto');
   const cost = qp.getByLabel('Costo 1', { exact: true });
   await expect(cost).toHaveClass(/team-edit/);
-  await expect(cost).toHaveAttribute('title', /^Antes 1,050 · Daniela Hernandez/);
+  await expect(cost).toHaveAttribute('title', /^Antes 1,050\s+Daniela Hernandez/);
   await qp.locator('section', { has: banner }).first().screenshot({ path: 'test-results/team-edits.png' });
   await banner.getByRole('button', { name: 'Aceptar cambios' }).click();
   await expect(banner).toBeHidden();

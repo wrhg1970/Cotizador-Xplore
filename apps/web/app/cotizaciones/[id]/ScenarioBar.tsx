@@ -67,7 +67,9 @@ export function ScenarioBar({
                 {s.latest.participants} est. + {s.latest.chaperones + s.latest.staff} chap.
               </span>
               <span className={tone(s.latest.status)}>
-                v{s.latest.number} · {QUOTE_STATUS_LABEL[s.latest.status]}
+                v{s.latest.number}
+                {'\u2003'}
+                {QUOTE_STATUS_LABEL[s.latest.status]}
               </span>
             </>
           );

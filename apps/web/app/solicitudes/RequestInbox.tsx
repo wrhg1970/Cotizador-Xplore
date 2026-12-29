@@ -222,7 +222,9 @@ function Inbox({ basePath, title, subtitle }: InboxProps) {
                 <option value="">Todas</option>
                 {offices.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.code} · {o.name}
+                    {o.code}
+                    {'\u2003'}
+                    {o.name}
                   </option>
                 ))}
               </select>
@@ -295,7 +297,7 @@ function Inbox({ basePath, title, subtitle }: InboxProps) {
                     </td>
                     <td className="req-two">
                       {r.city}, {r.countryCode}
-                      {r.dueDate && ` · entrega ${fmtDate(r.dueDate).slice(0, -5)}`}
+                      {r.dueDate && `\u2003entrega ${fmtDate(r.dueDate).slice(0, -5)}`}
                       <div className="muted">
                         {sameYear(r) ? fmtDate(r.departureDate).slice(0, -5) : fmtDate(r.departureDate)} →{' '}
                         {fmtDate(r.returnDate)}
@@ -381,10 +383,11 @@ function Who({ r }: { r: Row }) {
     <>
       <strong>{r.clientName ? `${r.clientName} — ${r.groupName}` : r.groupName}</strong>
       <div className="muted">
-        {r.participants} alum. · {r.chaperones} chap. · {r.program ? `${r.program} · ` : ''}Solicita:{' '}
-        {r.requester.name}
+        {r.participants} alum.{'\u2003'}
+        {r.chaperones} chap.{'\u2003'}
+        {r.program ? `${r.program}\u2003` : ''}Solicita: {r.requester.name}
         {r.budget &&
-          ` · Presupuesto: ${thousands(r.budget.amount)} ${r.budget.currency}${r.budget.basis === 'TOTAL' ? '' : ' por alumno'}`}
+          `\u2003Presupuesto: ${thousands(r.budget.amount)} ${r.budget.currency}${r.budget.basis === 'TOTAL' ? '' : ' por alumno'}`}
       </div>
     </>
   );
@@ -405,7 +408,7 @@ function RowWho({ r }: { r: Row }) {
       `${thousands(r.budget.amount)} ${r.budget.currency}${r.budget.basis === 'TOTAL' ? ' total' : '/alum.'}`,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join('\u2003');
   return (
     <>
       <strong className="req-cut" title={title}>

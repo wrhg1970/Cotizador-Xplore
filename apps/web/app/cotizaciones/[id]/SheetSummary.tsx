@@ -82,11 +82,11 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
               <td className="num">{pct(q.targetMarginRate)}</td>
             </tr>
             <tr>
-              <td>Comisión por estudiante · grupo</td>
+              <td>Comisión por estudiante / grupo</td>
               <td className="num">
                 {programMargin
-                  ? `${n(programMargin.toFixed(2))} · ${n(programMargin.mul(q.participants).toFixed(2))}`
-                  : `${n(t.marginPerParticipant)} · ${n(t.groupMargin)}`}
+                  ? `${n(programMargin.toFixed(2))} / ${n(programMargin.mul(q.participants).toFixed(2))}`
+                  : `${n(t.marginPerParticipant)} / ${n(t.groupMargin)}`}
               </td>
             </tr>
             {fa && (
@@ -102,9 +102,9 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
                   <td className="num">{n(fa.pricePerParticipant)}</td>
                 </tr>
                 <tr>
-                  <td>Utilidad aérea por estudiante · grupo</td>
+                  <td>Utilidad aérea por estudiante / grupo</td>
                   <td className="num">
-                    {n(fa.marginPerParticipant)} ·{' '}
+                    {n(fa.marginPerParticipant)} /{' '}
                     {n(new D(fa.marginPerParticipant).mul(q.participants).toFixed(2))}
                   </td>
                 </tr>
@@ -135,9 +135,9 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
               <th colSpan={2}>Gastos de chaperones</th>
             </tr>
             <tr>
-              <td>Chaperones de la escuela · EE</td>
+              <td>Chaperones de la escuela / EE</td>
               <td className="num">
-                {q.chaperones} · {q.staff}
+                {q.chaperones} / {q.staff}
               </td>
             </tr>
             {rows('PER_STAFF')}
@@ -169,10 +169,10 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
                   <th colSpan={2}>
                     Avión{' '}
                     <span className="muted">
-                      {f.supplier && `· ${f.supplier} `}
+                      {f.supplier && `\u2003${f.supplier} `}
                       {fa
-                        ? f.currency !== cur && `· boleto en ${f.currency}`
-                        : `· aparte del curso, en ${f.currency}`}
+                        ? f.currency !== cur && `\u2003boleto en ${f.currency}`
+                        : `\u2003aparte del curso, en ${f.currency}`}
                     </span>
                   </th>
                 </tr>
@@ -198,15 +198,15 @@ export function SheetSummary({ q }: { q: QuoteDto }) {
                   <th scope="row">Precio final por estudiante</th>
                   <td className="num">
                     {fa
-                      ? `${f.currency !== cur ? `${n(new D(f.finalPrice).toFixed(2))} ${f.currency} · ` : ''}${n(fa.pricePerParticipant)}`
+                      ? `${f.currency !== cur ? `${n(new D(f.finalPrice).toFixed(2))} ${f.currency} / ` : ''}${n(fa.pricePerParticipant)}`
                       : `${n(ft.pricePerParticipant)} ${f.currency}`}
                   </td>
                 </tr>
                 {!fa && (
                   <tr>
-                    <td>Utilidad aérea por estudiante · grupo</td>
+                    <td>Utilidad aérea por estudiante / grupo</td>
                     <td className="num">
-                      {n(ft.marginPerParticipant)} ·{' '}
+                      {n(ft.marginPerParticipant)} /{' '}
                       {n(new D(ft.marginPerParticipant).mul(q.participants).toFixed(2))} {f.currency}
                     </td>
                   </tr>
