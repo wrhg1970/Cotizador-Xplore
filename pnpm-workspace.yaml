@@ -7,7 +7,7 @@ onlyBuiltDependencies:
   - esbuild
   - prisma
   - sharp
-# Security patches for transitive dependencies (pnpm audit, 2026-11-14; cross-spawn 2026-12-01; unzipper 2026-12-08, GHSA-2756-j7rr-9464).
+# Security patches for transitive dependencies (pnpm audit, 2026-11-14; cross-spawn 2026-12-01; unzipper 2026-12-08, GHSA-2756-j7rr-9464; mysql2 2026-12-29, GHSA-f763-mv98-7rv9).
 overrides:
   multer: '>=2.5.0'
   uuid: '^11.1.1'
@@ -15,3 +15,4 @@ overrides:
   cross-spawn: '^7.1.2'
   ws: '^8.23.0'
   unzipper: '^0.12.5'
+  mysql2: '^3.25.0'
