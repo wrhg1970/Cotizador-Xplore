@@ -14,6 +14,7 @@ import {
 import { toBase64 } from '../cotizaciones/[id]/SheetImport';
 import { Logo } from '../Logo';
 import { Agencies } from './Agencies';
+import { RateHistory } from './RateHistory';
 import { ADMIN_TABS, type AdminTab, ConfigTabs } from '../ConfigTabs';
 import { fmtDate, type OfficialRateDto, ROLE_LABEL, type RolePolicy } from '../lib/types';
 import { useMe } from '../lib/useMe';
@@ -437,6 +438,7 @@ function AdminPage() {
               </table>
             </div>
           )}
+          <RateHistory refresh={rates} />
           <form onSubmit={publishRate} className="row cfg-add">
             <label>
               De

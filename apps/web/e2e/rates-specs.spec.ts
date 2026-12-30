@@ -9,6 +9,18 @@ test('admin publishes an official rate and the quoter prefills a quote with it',
   const advisor = await userWithSession(office.id, 'ADVISOR', 'Ana');
   const quoter = await userWithSession(office.id, 'QUOTER', 'Quique');
 
+  // A kept history row, newer than anything else in the agency so it leads the Histórico table.
+  await prisma.officialRate.create({
+    data: {
+      agencyId: office.agencyId,
+      fromCurrency: 'GBP',
+      toCurrency: 'MXN',
+      rate: '25.1234',
+      rateDate: new Date('2099-01-02'),
+      source: 'Banxico GBP (SIE SF46407)',
+    },
+  });
+
   const ctx = await browser.newContext();
   await ctx.addCookies([admin.cookie]);
   const page = await ctx.newPage();
@@ -22,6 +34,9 @@ test('admin publishes an official rate and the quoter prefills a quote with it',
   await form.getByRole('button', { name: 'Publicar' }).click();
   await expect(page.getByRole('status')).toHaveText('Tipo de cambio USD→EUR publicado');
   await expect(page.getByRole('table', { name: 'Tipos de cambio vigentes' })).toContainText('BCE');
+  const history = page.getByRole('table', { name: 'Histórico de tipos de cambio' });
+  await expect(history.getByRole('row').nth(1)).toContainText('25.1234');
+  await expect(history.getByRole('columnheader', { name: 'GBP' })).toBeVisible();
 
   const req = await prisma.travelRequest.create({
     data: {

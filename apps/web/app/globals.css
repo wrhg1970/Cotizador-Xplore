@@ -5150,3 +5150,15 @@ button.outline:not(:disabled):hover,
     display: none;
   }
 }
+
+/* Histórico de tipos de cambio: flecha contra el día anterior con dato. */
+.fx-up,
+.fx-down {
+  font-size: 9px;
+}
+.fx-up {
+  color: var(--ok);
+}
+.fx-down {
+  color: var(--danger);
+}
