@@ -130,7 +130,7 @@ export class ReportsController {
       return {
         id: v.id,
         status: v.status,
-        label: `${v.scenario.name} · v${v.number}`,
+        label: `${v.scenario.name} v${v.number}`,
         request: {
           id: r.id,
           folio: r.folio,
@@ -349,7 +349,7 @@ export class ReportsController {
         r.office.code,
         r.groupName,
         day(r.departureDate),
-        `${v.scenario.name} · v${v.number}`,
+        `${v.scenario.name} v${v.number}`,
         v.participants,
         v.saleCurrency,
         t ? Number(t.pricePerParticipant.toFixed(2)) : 'No calcula',

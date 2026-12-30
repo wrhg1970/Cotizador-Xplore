@@ -112,7 +112,9 @@ function AuditLog() {
             <option value="">Todas</option>
             {offices.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.code} · {o.name}
+                {o.code}
+                {'\u2003'}
+                {o.name}
               </option>
             ))}
           </select>
@@ -210,7 +212,9 @@ function AuditLog() {
             Anterior
           </button>
           <span className="muted">
-            Página {page} de {pages} · {data.total} movimientos
+            Página {page} de {pages}
+            {'\u2003'}
+            {data.total} movimientos
           </span>
           <button className="secondary" disabled={page >= pages} onClick={() => goTo(page + 1)}>
             Siguiente

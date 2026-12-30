@@ -57,7 +57,7 @@ const task = (
   dueDate: day(r.dueDate),
   departureDate: day(r.departureDate)!,
   quoteId: quote?.id ?? null,
-  quoteLabel: quote ? `${quote.scenario.name} · v${quote.number}` : null,
+  quoteLabel: quote ? `${quote.scenario.name} v${quote.number}` : null,
 });
 
 /** The four stages of "Mi trabajo": Solicitada, Cotizada, Aprobada, Enviada. */

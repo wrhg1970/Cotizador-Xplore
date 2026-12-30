@@ -35,6 +35,6 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 export const errorText = (e: unknown) =>
   e instanceof ApiError
     ? e.details.length
-      ? e.details.map((d) => d.message).join(' · ')
+      ? e.details.map((d) => d.message).join('; ')
       : e.message
     : 'No se pudo conectar con el servidor';

@@ -294,14 +294,17 @@ function SupplierList() {
         <div className="wcards compact">
           {rows.map((s) => (
             <article key={s.id} className="card wcard" aria-label={s.name}>
-              <div className="eyebrow">{[s.kind, s.country].filter(Boolean).join(' · ') || 'Proveedor'}</div>
+              <div className="eyebrow">
+                {[s.kind, s.country].filter(Boolean).join('\u2003') || 'Proveedor'}
+              </div>
               <h3>
                 <Link href={fichaHref(s.id)}>{s.name}</Link>
               </h3>
               <div className="muted">{contact(s)?.name ?? 'Sin contacto'}</div>
               <div className="stagebar">
                 <span>
-                  {live(s).length} tarifas vigentes · {s.quotes12m} cotizaciones 12 m
+                  {live(s).length} tarifas vigentes{'\u2003'}
+                  {s.quotes12m} cotizaciones 12 m
                 </span>
                 <WissifyBadge id={s.wissifyId} />
               </div>
@@ -483,8 +486,8 @@ function RatesTab({
                   <td>{r.currency}</td>
                   <td className={VALIDITY_CLASS[v]}>
                     {r.validUntil ? fmtDate(r.validUntil) : 'Sin fecha'}
-                    {v === 'SOON' && ' · por vencer'}
-                    {v === 'OUT' && ' · vencida'}
+                    {v === 'SOON' && '\u2003por vencer'}
+                    {v === 'OUT' && '\u2003vencida'}
                   </td>
                   <td className="wrap muted">{r.notes ?? ''}</td>
                   {admin && (
@@ -593,7 +596,7 @@ function UsageTab({ id }: { id: string }) {
               </th>
               <td>
                 <Link href={`/cotizaciones/${u.versionId}`}>
-                  {u.scenario} · v{u.version}
+                  {u.scenario} <span className="ver">v{u.version}</span>
                 </Link>
               </td>
               <td>{QUOTE_STATUS_LABEL[u.status]}</td>

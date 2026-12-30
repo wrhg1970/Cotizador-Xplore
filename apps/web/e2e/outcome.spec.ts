@@ -50,7 +50,7 @@ test('the quoter records which sent proposal the client accepted', async ({ brow
   await expect(page.getByLabel('Propuesta vendida')).toHaveValue(/.+/);
   await page.getByRole('button', { name: 'Vendida' }).click();
   await expect(page.locator('.badge')).toHaveText('Vendida');
-  await expect(page.getByText('Opción 1 · v1').first()).toBeVisible();
+  await expect(page.getByText('Opción 1 v1').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Bitácora' }).click();
   await expect(page.getByRole('tabpanel').getByText('Marcó la propuesta como vendida')).toBeVisible();
   await ctx.close();
@@ -121,7 +121,7 @@ test('Propuestas enviadas marks a proposal as sold and it moves to Propuestas ve
   await expect(row.getByRole('button', { name: 'Marcar vendida' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Propuestas vendidas' }).click();
   const sold = page.getByRole('row').filter({ hasText: req.folio });
-  await expect(sold).toContainText('Opción 1 · v1');
+  await expect(sold).toContainText('Opción 1 v1');
   await expect(sold).toContainText('10 + 1');
   await ctx.close();
 });

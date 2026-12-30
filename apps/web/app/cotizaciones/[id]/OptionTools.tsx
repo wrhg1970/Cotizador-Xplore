@@ -67,7 +67,8 @@ export function QuickLoad({
               <option value="">Elige una plantilla…</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({t.lineCount} conceptos · {t.saleCurrency})
+                  {t.name} ({t.lineCount} conceptos{'\u2003'}
+                  {t.saleCurrency})
                 </option>
               ))}
             </select>
@@ -88,7 +89,7 @@ export function QuickLoad({
                 .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
-                    {s.country ? ` · ${s.country}` : ''}
+                    {s.country ? `\u2003${s.country}` : ''}
                   </option>
                 ))}
             </select>

@@ -31,10 +31,11 @@ export function QuoteHeader({
           <h1 style={{ margin: 0 }}>
             {req && (
               <>
-                <Link href={`/solicitudes/${req.id}`}>{req.folio}</Link> ·{' '}
+                <Link href={`/solicitudes/${req.id}`}>{req.folio}</Link>
+                {'\u2003'}
               </>
             )}
-            {q.scenarioName} · v{q.number}
+            {q.scenarioName} <span className="ver">v{q.number}</span>
           </h1>
           <span className="badge">{QUOTE_STATUS_LABEL[q.status]}</span>
         </div>

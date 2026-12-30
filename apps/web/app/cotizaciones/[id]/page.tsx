@@ -129,7 +129,9 @@ function LockedFold({ locked, lines, children }: { locked: boolean; lines: numbe
   if (!locked) return <>{children}</>;
   return (
     <details className="locked-fold">
-      <summary>Ver captura (Grupo y precio y {lines} conceptos) · solo lectura</summary>
+      <summary>
+        Ver captura (Grupo y precio y {lines} conceptos){'\u2003'}solo lectura
+      </summary>
       {children}
     </details>
   );
@@ -141,6 +143,7 @@ export default function QuoteEditorPage() {
   const me = useMe();
   const [q, setQ] = useState<QuoteDto | null>(null);
   const [req, setReq] = useState<TravelRequestDto | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
   const [draft, setDraft] = useState<QuoteDto | null>(null);
   const [marginPct, setMarginPct] = useState('0');
   // Whichever of % or final price was typed last is what gets saved.
@@ -212,7 +215,8 @@ export default function QuoteEditorPage() {
     const before = field && e.from[field];
     return {
       className: 'team-edit',
-      title: e.kind === 'ADDED' ? `Nuevo · ${when}` : `Antes ${before ? thousands(before) : '—'} · ${when}`,
+      title:
+        e.kind === 'ADDED' ? `Nuevo\u2003${when}` : `Antes ${before ? thousands(before) : '—'}\u2003${when}`,
     };
   };
   const set = (patch: Partial<QuoteDto>) => setDraft({ ...draft, ...patch });
@@ -364,23 +368,49 @@ export default function QuoteEditorPage() {
   const sig = signatureCount(q, req?.assignee?.id);
   const newest = scenarios.find((s) => s.id === q.scenarioId)?.latest;
   // Will (2026-11-23): the authorization state, last step and his buttons at the top, not at the bottom.
+  // Phones (Will 2026-12-29, opción C): authorization folds into one line under the header.
+  const mainAction =
+    (works || correcting) && !pickedElsewhere && ['DRAFT', 'RETURNED'].includes(q.status) ? (
+      <button type="button" onClick={() => void act('submit')}>
+        {me?.platformAdmin ? 'Firmar y aprobar' : approver ? 'Firmar y enviar' : 'Enviar a autorización'}
+      </button>
+    ) : approver && q.status === 'IN_REVIEW' && !pickedElsewhere && !signedByMe ? (
+      <button type="button" onClick={() => void act('approve')}>
+        Aprobar
+      </button>
+    ) : isRequester && !accepted && req?.status === 'QUOTING' ? (
+      <button type="button" onClick={() => void act('accept')}>
+        ✓ Aceptar
+      </button>
+    ) : works && q.status === 'APPROVED' && accepted ? (
+      <button type="button" onClick={toSend}>
+        Enviar
+      </button>
+    ) : null;
   const authStrip = (
     <div className="auth-strip" role="status" aria-label="Estado de autorización">
       <strong>Autorización</strong>
       <span className={`pill${q.status === 'RETURNED' ? ' warn' : q.status === 'APPROVED' ? ' ok' : ''}`}>
         {QUOTE_STATUS_LABEL[q.status]}
         {q.status === 'APPROVED' && q.requesterAcceptedAt
-          ? ' · Aceptada'
-          : ['IN_REVIEW', 'APPROVED'].includes(q.status) && ` · Firmas ${sig.given}/${sig.needed}`}
+          ? '\u2003Aceptada'
+          : ['IN_REVIEW', 'APPROVED'].includes(q.status) && `\u2003Firmas ${sig.given}/${sig.needed}`}
       </span>
       <span className="last">
         {q.status === 'APPROVED' && q.requesterAcceptedAt ? (
           <>
-            Aceptó · {requester?.name ?? 'quien la solicitó'} · {fmtDateTime(q.requesterAcceptedAt)}
+            Aceptó{'\u2003'}
+            {requester?.name ?? 'quien la solicitó'}
+            {'\u2003'}
+            {fmtDateTime(q.requesterAcceptedAt)}
           </>
         ) : lastReview ? (
           <>
-            {reviewVerb(lastReview)} · {lastReview.reviewer} · {fmtDateTime(lastReview.at)}
+            {reviewVerb(lastReview)}
+            {'\u2003'}
+            {lastReview.reviewer}
+            {'\u2003'}
+            {fmtDateTime(lastReview.at)}
             {lastReview.comment && <> — «{lastReview.comment}»</>}
           </>
         ) : (
@@ -389,17 +419,17 @@ export default function QuoteEditorPage() {
         {!accepted &&
           (isRequester ? (
             <>
-              {' · '}
+              {'\u2003'}
               <b className="warn-text">Falta tu aceptación</b>
             </>
           ) : (
             <>
-              {' · '}Esperando aceptación de <b>{requester?.name ?? 'quien la solicitó'}</b> (solicitante)
+              {'\u2003'}Esperando aceptación de <b>{requester?.name ?? 'quien la solicitó'}</b> (solicitante)
             </>
           ))}
         {q.reviews.length > 0 && (
           <>
-            {' · '}
+            {'\u2003'}
             <button type="button" className="link" onClick={toHistory}>
               Historial ({q.reviews.length})
             </button>
@@ -408,7 +438,7 @@ export default function QuoteEditorPage() {
       </span>
       {q.status === 'SUPERSEDED' && newest && newest.id !== q.id && (
         <span className="last">
-          <LineIcon name="lock" size={14} /> Congelada, solo lectura ·{' '}
+          <LineIcon name="lock" size={14} /> Congelada, solo lectura{'\u2003'}
           <Link href={`/cotizaciones/${newest.id}`}>
             Ir a la versión {newest.number} ({QUOTE_STATUS_LABEL[newest.status]})
           </Link>
@@ -487,6 +517,24 @@ export default function QuoteEditorPage() {
         )}
       </span>
     </div>
+  );
+  const authLine = (
+    <details className="auth-line" open={authOpen} onToggle={(e) => setAuthOpen(e.currentTarget.open)}>
+      <summary>
+        <strong>Autorización</strong>
+        <span className="muted">
+          {QUOTE_STATUS_LABEL[q.status]}
+          {['IN_REVIEW', 'APPROVED'].includes(q.status) &&
+            !q.requesterAcceptedAt &&
+            ` Firmas ${sig.given}/${sig.needed}`}
+        </span>
+        {/* The button acts without opening or closing the line. */}
+        {mainAction && !authOpen && <span onClick={(e) => e.preventDefault()}>{mainAction}</span>}
+        <span className="link">Ver</span>
+      </summary>
+      {/* Rendered only when open, so its buttons never exist twice on the page. */}
+      {authOpen && authStrip}
+    </details>
   );
 
   /** Approval steps (US-071..074); submitting saves pending edits first. */
@@ -776,6 +824,7 @@ export default function QuoteEditorPage() {
               ) : null
             }
           />
+          {authLine}
 
           {notice && <p role="status">{notice}</p>}
           {error && (
@@ -891,7 +940,7 @@ export default function QuoteEditorPage() {
                           tripDays && `${tripDays} días`,
                         ]
                           .filter(Boolean)
-                          .join(' · ')}
+                          .join('\u2003')}
                       </span>
                       {live.ok && (
                         <span className={goodPct ? 'pill ok' : 'pill warn'}>
@@ -1032,7 +1081,7 @@ export default function QuoteEditorPage() {
                             : b.category !== 'FLIGHT'
                               ? `${thousands(live.byCategory[b.category])} ${draft.saleCurrency}`
                               : live.flight
-                                ? `${thousands(live.flight.price)} ${live.flight.currency} / est.${live.flight.added ? '' : ' · aparte'}`
+                                ? `${thousands(live.flight.price)} ${live.flight.currency} / est.${live.flight.added ? '' : '\u2003aparte'}`
                                 : 'Sin avión'}
                         </span>
                       </button>
@@ -1110,7 +1159,9 @@ export default function QuoteEditorPage() {
                             </button>
                           </h3>
                           <span className="muted">
-                            {rows.length} {rows.length === 1 ? 'concepto' : 'conceptos'} · {b.hint}
+                            {rows.length} {rows.length === 1 ? 'concepto' : 'conceptos'}
+                            {'\u2003'}
+                            {b.hint}
                           </span>
                           {live.ok && (
                             <span className="num subtotal">
@@ -1505,13 +1556,13 @@ export default function QuoteEditorPage() {
               <ol className="flow-steps" aria-label="Pasos">
                 <li className={isAuthorized(q.status) ? 'done' : 'on'}>
                   {isAuthorized(q.status)
-                    ? `✓ Autorizada${approval ? ` · ${approval.reviewer} · ${fmtDateTime(approval.at)}` : ''}`
-                    : `1 · Autorización · ${QUOTE_STATUS_LABEL[q.status]}`}
+                    ? `✓ Autorizada${approval ? `\u2003${approval.reviewer}\u2003${fmtDateTime(approval.at)}` : ''}`
+                    : `1. Autorización: ${QUOTE_STATUS_LABEL[q.status]}`}
                 </li>
                 <li className={q.status === 'APPROVED' ? 'on' : q.deliveries.length > 0 ? 'done' : ''}>
-                  {q.deliveries.length > 0 ? '✓ Enviada al colegio' : '2 · Enviar al colegio'}
+                  {q.deliveries.length > 0 ? '✓ Enviada al colegio' : '2. Enviar al colegio'}
                 </li>
-                <li className={q.status === 'SENT' ? 'on' : ''}>3 · Vendida o perdida</li>
+                <li className={q.status === 'SENT' ? 'on' : ''}>3. Vendida o perdida</li>
               </ol>
 
               {!isAuthorized(q.status) && (
@@ -1643,7 +1694,7 @@ export default function QuoteEditorPage() {
                 <details className="flow-fold">
                   <summary>
                     <strong>Liga para compartir</strong>
-                    <span className="muted"> · para mandarla tú por WhatsApp u otro medio</span>
+                    <span className="muted">{'\u2003'}para mandarla tú por WhatsApp u otro medio</span>
                   </summary>
                   <ShareLinks quoteId={q.id} canShare={canShare} canRevoke={works} />
                 </details>
@@ -1653,7 +1704,7 @@ export default function QuoteEditorPage() {
                   <summary>
                     <strong>Historial de autorización</strong>
                     <span className="muted">
-                      {' · '}
+                      {'\u2003'}
                       {q.reviews.length} {q.reviews.length === 1 ? 'movimiento' : 'movimientos'}
                     </span>
                   </summary>
@@ -1661,7 +1712,9 @@ export default function QuoteEditorPage() {
                   <ol className="timeline">
                     {q.reviews.map((r, i) => (
                       <li key={i}>
-                        {reviewVerb(r)} · {r.reviewer} <span className="muted">{fmtDateTime(r.at)}</span>
+                        {reviewVerb(r)}
+                        {'\u2003'}
+                        {r.reviewer} <span className="muted">{fmtDateTime(r.at)}</span>
                         {r.comment && <p style={{ margin: '4px 0 0' }}>{r.comment}</p>}
                       </li>
                     ))}
@@ -1672,7 +1725,7 @@ export default function QuoteEditorPage() {
                 <summary>
                   <strong>Expediente</strong>
                   <span className="muted">
-                    {' · '}
+                    {'\u2003'}
                     {q.deliveries.length === 0
                       ? 'aún sin envíos'
                       : `${q.deliveries.length} ${q.deliveries.length === 1 ? 'envío' : 'envíos'}`}
@@ -1683,9 +1736,15 @@ export default function QuoteEditorPage() {
                   <ul>
                     {q.deliveries.map((d, i) => (
                       <li key={i}>
-                        Enviada el {fmtDate(d.sentOn)} por {CHANNEL_LABEL[d.channel]} a {d.recipients} ·{' '}
+                        Enviada el {fmtDate(d.sentOn)} por {CHANNEL_LABEL[d.channel]} a {d.recipients}
+                        {'\u2003'}
                         {d.sentBy}
-                        {d.notes && <span className="muted"> · {d.notes}</span>}
+                        {d.notes && (
+                          <span className="muted">
+                            {'\u2003'}
+                            {d.notes}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

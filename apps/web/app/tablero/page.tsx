@@ -61,7 +61,7 @@ const amounts = (a: Record<string, string>) =>
       ([c, x]) =>
         `${new Intl.NumberFormat('es-MX', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(Number(x))} ${c}`,
     )
-    .join(' · ') || '—';
+    .join('\u2003') || '—';
 const pct = (x: number | null) => (x === null ? '—' : `${x}%`);
 // Display only: the API keeps the exact decimal.
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
@@ -136,7 +136,9 @@ export default function ExecutivePage() {
             <option value="">Todas las de mi alcance</option>
             {offices.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.code} · {o.name}
+                {o.code}
+                {'\u2003'}
+                {o.name}
               </option>
             ))}
           </select>
@@ -161,7 +163,9 @@ export default function ExecutivePage() {
                 <option value="">Todas las que puedo exportar</option>
                 {offices.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.code} · {o.name}
+                    {o.code}
+                    {'\u2003'}
+                    {o.name}
                   </option>
                 ))}
               </select>
@@ -194,8 +198,8 @@ export default function ExecutivePage() {
                 <div className="eyebrow">Monto vendido (precio al cliente)</div>
                 <div className="count">{amounts(t.wonAmount)}</div>
                 <div className="muted">
-                  {t.won} vendidas · {t.wonStudents} alumnos. Cada moneda por separado; no se convierten tipos
-                  de cambio.
+                  {t.won} vendidas{'\u2003'}
+                  {t.wonStudents} alumnos. Cada moneda por separado; no se convierten tipos de cambio.
                 </div>
               </div>
               <section className="card" aria-labelledby="salidas">
@@ -208,9 +212,14 @@ export default function ExecutivePage() {
                   <ol className="timeline">
                     {data.upcoming.map((u) => (
                       <li key={u.id}>
-                        <strong>{fmtDate(u.departureDate)}</strong> ·{' '}
-                        <Link href={`/solicitudes/${u.id}`}>{u.folio}</Link> · {u.groupName} · {u.officeCode}{' '}
-                        · {u.participants} alum. + {u.chaperones} chap.
+                        <strong>{fmtDate(u.departureDate)}</strong>
+                        {'\u2003'}
+                        <Link href={`/solicitudes/${u.id}`}>{u.folio}</Link>
+                        {'\u2003'}
+                        {u.groupName}
+                        {'\u2003'}
+                        {u.officeCode} {'\u2003'}
+                        {u.participants} alum. + {u.chaperones} chap.
                       </li>
                     ))}
                   </ol>

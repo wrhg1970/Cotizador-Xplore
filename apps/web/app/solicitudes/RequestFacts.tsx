@@ -20,7 +20,9 @@ export function RequestFactRows({ r }: { r: TravelRequestDto }) {
       </dd>
       <dt>Participantes</dt>
       <dd>
-        {r.participants} participantes · {r.chaperones} chaperones · {r.staff} staff
+        {r.participants} participantes{'\u2003'}
+        {r.chaperones} chaperones{'\u2003'}
+        {r.staff} staff
       </dd>
       <dt>Presupuesto</dt>
       <dd>
@@ -43,7 +45,7 @@ export function RequestFactRows({ r }: { r: TravelRequestDto }) {
       {(r.contactName || r.contactEmail) && (
         <>
           <dt>Contacto en la escuela</dt>
-          <dd>{[r.contactName, r.contactEmail].filter(Boolean).join(' · ')}</dd>
+          <dd>{[r.contactName, r.contactEmail].filter(Boolean).join('\u2003')}</dd>
         </>
       )}
       <dt>Prioridad</dt>

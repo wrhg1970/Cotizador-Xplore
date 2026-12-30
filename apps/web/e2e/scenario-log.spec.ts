@@ -35,7 +35,7 @@ test('the Escenarios tab shows the log beside the comparison', async ({ browser 
   await page.goto(`/solicitudes/${req.id}`);
   page.once('dialog', (d) => d.accept('Opcion 2'));
   await page.getByRole('button', { name: 'Duplicar' }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Opcion 2 · v1');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Opcion 2 v1');
   await page.goto(`/solicitudes/${req.id}`);
 
   const log = page.getByRole('complementary', { name: /Bitácora/ });

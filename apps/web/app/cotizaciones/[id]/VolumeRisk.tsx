@@ -237,7 +237,7 @@ export function VolumeMatrix({
       n,
       range: next ? `${n} a ${next - 1}` : `${n} o más`,
       active: d.participants >= n && (!next || d.participants < next),
-      chaps: `${r.chaperones} escuela · ${d.staff} EE`,
+      chaps: `${r.chaperones} escuela\u2003${d.staff} EE`,
       chaperones: r.chaperones,
       free: ratio ? freePlaces(n, ratio) : null,
       leader: r.leaderEach,

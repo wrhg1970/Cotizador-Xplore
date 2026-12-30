@@ -30,6 +30,7 @@ const PATHS = {
   undo: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
   columns: 'M3 4h18v16H3zM12 4v16',
   play: 'M7 4l13 8-13 8z',
+  bellOff: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0M3 3l18 18',
   sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
 } as const;
 

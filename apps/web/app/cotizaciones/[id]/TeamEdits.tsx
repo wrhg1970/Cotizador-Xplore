@@ -32,7 +32,9 @@ export function TeamEditsBanner({
   return (
     <div className="team-banner" role="status">
       <span className="grow">
-        <b>{names}</b> {parts.join(', ')} · {when(last)}
+        <b>{names}</b> {parts.join(', ')}
+        {'\u2003'}
+        {when(last)}
       </span>
       <details>
         <summary className="button secondary small">Ver cambios</summary>
@@ -47,7 +49,7 @@ export function TeamEditsBanner({
                 <td className="muted">
                   {Object.entries(e.from)
                     .map(([f, v]) => `${FIELD[f as keyof typeof FIELD]} antes ${thousands(v)}`)
-                    .join(' · ')}
+                    .join('\u2003')}
                 </td>
                 <td className="muted">
                   {e.byName}, {when(e.at)}

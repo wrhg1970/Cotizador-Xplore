@@ -249,11 +249,13 @@ export default function RequestDetailPage() {
       <div className="ficha-head">
         <div className="row ficha-title">
           <h1 style={{ margin: 0 }}>
-            {r.folio} · {r.groupName}
+            {r.folio}
+            {'\u2003'}
+            {r.groupName}
           </h1>
           <span className={`badge st-${r.status === 'QUOTING' ? `q${r.stage}` : r.status.toLowerCase()}`}>
             {requestLabel(r.status, r.stage)}
-            {archived ? ' · Archivada' : ''}
+            {archived ? '\u2003Archivada' : ''}
           </span>
         </div>
         <div className="row ficha-acts">
@@ -393,7 +395,7 @@ export default function RequestDetailPage() {
               </option>
               {sent.map((p) => (
                 <option key={p.versionId} value={p.versionId}>
-                  {p.scenarioName} · v{p.number}
+                  {p.scenarioName} <span className="ver">v{p.number}</span>
                 </option>
               ))}
             </select>
@@ -428,7 +430,7 @@ export default function RequestDetailPage() {
             {r.status === 'WON' && (
               <>
                 <dt>Propuesta vendida</dt>
-                <dd>{winner ? `${winner.scenarioName} · v${winner.number}` : 'Registrada'}</dd>
+                <dd>{winner ? `${winner.scenarioName} v${winner.number}` : 'Registrada'}</dd>
                 <dt>Liga de pago WeTravel</dt>
                 <dd>
                   {r.wetravelUrl ? (
@@ -594,8 +596,9 @@ export default function RequestDetailPage() {
           <ol className="timeline">
             {tl?.events.map((e, i) => (
               <li key={i}>
-                {ACTION_LABEL[e.action] ?? e.action} · {e.actor?.name ?? 'Sistema'}{' '}
-                <span className="muted">{fmtDateTime(e.at)}</span>
+                {ACTION_LABEL[e.action] ?? e.action}
+                {'\u2003'}
+                {e.actor?.name ?? 'Sistema'} <span className="muted">{fmtDateTime(e.at)}</span>
               </li>
             ))}
           </ol>

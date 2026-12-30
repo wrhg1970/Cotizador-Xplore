@@ -218,7 +218,7 @@ function StatusChip({ s, picked, won }: { s: ScenarioDto; picked: boolean; won: 
       : st === 'IN_REVIEW' || st === 'RETURNED'
         ? ['rev', QUOTE_STATUS_LABEL[st]]
         : ['draft', QUOTE_STATUS_LABEL[st]];
-  return <span className={`cmp-chip ${cls}`}>{`${text} · v${s.latest.number}`}</span>;
+  return <span className={`cmp-chip ${cls}`}>{`${text} v${s.latest.number}`}</span>;
 }
 
 /** Opción 1, 2, 3… as narrow columns; differences against the approved (or first) scenario stand out. */
@@ -346,7 +346,9 @@ function Comparison({
                       won={!!wonVersionId && s.versions.some((x) => x.id === wonVersionId)}
                     />
                     <div className="cmp-group">
-                      {v.participants} est · {v.chaperones} chap · {v.staff} EE
+                      {v.participants} est{'\u2003'}
+                      {v.chaperones} chap{'\u2003'}
+                      {v.staff} EE
                     </div>
                     <div className="cmp-price">
                       {price === null ? '—' : n0.format(price)} <small>{v.saleCurrency}</small>

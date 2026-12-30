@@ -222,7 +222,7 @@ function WeTravelLink({
             {trips.map((t) => (
               <option key={t.uuid} value={t.uuid}>
                 {t.title}
-                {t.startDate ? ` · ${fmtDate(t.startDate)}` : ''}
+                {t.startDate ? `\u2003${fmtDate(t.startDate)}` : ''}
               </option>
             ))}
           </select>
@@ -514,8 +514,8 @@ function LinkReader({
   const options = found
     ? (
         [
-          ['includes', 'Incluye', found.info.includes.join(' · ')],
-          ['exclusions', 'No incluye', found.info.exclusions.join(' · ')],
+          ['includes', 'Incluye', found.info.includes.join('\u2003')],
+          ['exclusions', 'No incluye', found.info.exclusions.join('\u2003')],
           ['paragraph', 'Párrafo de Incluye', found.info.paragraph ? `“${found.info.paragraph}”` : ''],
           [
             'itinerary',
@@ -807,7 +807,9 @@ function PhotoPicker({
       <h2 id="fotos">
         Fotos del destino{' '}
         <small className="muted">
-          · máximo {MAX_PHOTOS} · la 1 es la portada · {chosen.length} de {MAX_PHOTOS}
+          {'\u2003'}máximo {MAX_PHOTOS}
+          {'\u2003'}la 1 es la portada{'\u2003'}
+          {chosen.length} de {MAX_PHOTOS}
         </small>
       </h2>
       {error && (
@@ -888,7 +890,7 @@ function PhotoPicker({
                     type="button"
                     className="photo"
                     aria-pressed={n >= 0}
-                    aria-label={`${p.alt || 'Foto'} · ${p.photographer}`}
+                    aria-label={`${p.alt || 'Foto'}\u2003${p.photographer}`}
                     disabled={busy || (n < 0 && full)}
                     onClick={() => pickStock(p)}
                   >

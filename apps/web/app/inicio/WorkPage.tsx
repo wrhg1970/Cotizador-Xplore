@@ -209,7 +209,7 @@ function WorkCard({ r, tasks }: { r: WorkRequest; tasks: Task[] }) {
       <div className="muted">
         {[r.program, `${r.participants} alum. + ${r.chaperones} chap.`, money(r.price)]
           .filter(Boolean)
-          .join(' · ')}
+          .join('\u2003')}
       </div>
       <div className="stagebar">
         <span>
@@ -433,11 +433,15 @@ export function WorkPage({ initialView }: { initialView: View }) {
           <ul>
             {data.alerts.map((a, i) => (
               <li key={`${a.kind}-${a.requestId}-${i}`}>
-                <strong>{ALERT_LABEL[a.kind]}</strong> ·{' '}
+                <strong>{ALERT_LABEL[a.kind]}</strong>
+                {'\u2003'}
                 <Link href={a.quoteId ? `/cotizaciones/${a.quoteId}` : `/solicitudes/${a.requestId}`}>
                   {a.folio} {a.groupName}
                 </Link>{' '}
-                <span className="muted">· {a.detail}</span>
+                <span className="muted">
+                  {'\u2003'}
+                  {a.detail}
+                </span>
               </li>
             ))}
           </ul>

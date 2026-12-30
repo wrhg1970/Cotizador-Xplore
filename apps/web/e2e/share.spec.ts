@@ -76,7 +76,7 @@ test('quoter creates a school link; the school opens it without an account; revo
 
   await page.reload();
   await page.getByText('Liga para compartir').click();
-  await expect(links.getByText(/Vigente hasta .* · 1 vista/)).toBeVisible();
+  await expect(links.getByText(/Vigente hasta .*\s+1 vista/)).toBeVisible();
   await links.getByRole('button', { name: 'Revocar' }).click();
   await expect(links.getByText(/Revocada/)).toBeVisible();
   await school.reload();

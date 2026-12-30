@@ -97,7 +97,7 @@ export function ProposalView({
   const legend = !p.authorized && <p className="legend">{PENDING_LEGEND}</p>;
   const r = p.request;
   const days = tripDays(r.departureDate, r.returnDate);
-  const ref = `${r.folio} · ${p.scenarioName} · versión ${p.number}`;
+  const ref = `${r.folio}, ${p.scenarioName}, versión ${p.number}`;
   const colors = {
     '--pv-navy': brandColor(p.brand.primaryColor),
     '--pv-accent': brandColor(p.brand.accentColor),
@@ -130,17 +130,18 @@ export function ProposalView({
             <span className="hero-ref">
               Folio {r.folio}
               <br />
-              {p.scenarioName} · versión {p.number}
+              {p.scenarioName}, versión {p.number}
             </span>
           </div>
           <p className="kicker">
-            Propuesta de viaje · {r.city}, {r.countryCode}
+            Propuesta de viaje{'\u2003'}
+            {r.city}, {r.countryCode}
           </p>
           <h1>{r.groupName}</h1>
           {(r.clientName || r.contactName) && (
             <p className="hero-for">
               Preparada para {r.clientName && <strong>{r.clientName}</strong>}
-              {r.clientName && r.contactName && ' · '}
+              {r.clientName && r.contactName && '\u2003'}
               {r.contactName && `Atención: ${r.contactName}`}
             </p>
           )}
@@ -223,7 +224,7 @@ export function ProposalView({
           </dd>
         </div>
         <div>
-          <dt>Fechas · {days} días</dt>
+          <dt>Fechas ({days} días)</dt>
           <dd>
             {fmtDate(r.departureDate)} – {fmtDate(r.returnDate)}
           </dd>
@@ -400,7 +401,7 @@ export function ProposalView({
             <span className="pv-label">Tu ejecutivo de viaje</span>
             <strong>
               {p.contact.name}
-              {p.contact.office && ` · ${p.contact.office}`}
+              {p.contact.office && `\u2003${p.contact.office}`}
             </strong>
             {p.contact.email && <a href={`mailto:${p.contact.email}`}>{p.contact.email}</a>}
           </aside>

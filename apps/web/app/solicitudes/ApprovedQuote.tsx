@@ -53,11 +53,13 @@ export function ApprovedQuote({
       <div>
         <span className="picked-tag">{tag}</span>
         <h2 id="cotizacion-aprobada">
-          {q.scenarioName} · v{q.number}
+          {q.scenarioName} <span className="ver">v{q.number}</span>
         </h2>
         <p className="muted">
-          {q.participants} est. · {q.chaperones} chap. · {q.staff} EE
-          {q.validUntil ? ` · Vigente hasta ${fmtDate(q.validUntil)}` : ''}
+          {q.participants} est.{'\u2003'}
+          {q.chaperones} chap.{'\u2003'}
+          {q.staff} EE
+          {q.validUntil ? `\u2003Vigente hasta ${fmtDate(q.validUntil)}` : ''}
         </p>
       </div>
       {t && (

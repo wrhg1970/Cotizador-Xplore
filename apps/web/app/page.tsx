@@ -55,7 +55,7 @@ export default function Landing() {
         </a>
       </header>
       <section className="hero">
-        <p className="kicker">{isEE ? 'Estudiantes Embajadores · Xplore Together' : brandName(brand)}</p>
+        <p className="kicker">{isEE ? 'Estudiantes Embajadores\u2003Xplore Together' : brandName(brand)}</p>
         <h1>Del pedido del colegio a la propuesta autorizada, sin hojas sueltas.</h1>
         <p className="lead">
           El cotizador de viajes grupales de {isEE ? 'EE' : brandName(brand)}: cada oficina registra la
