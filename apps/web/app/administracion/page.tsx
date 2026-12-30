@@ -401,7 +401,8 @@ function AdminPage() {
           <div className="cfg-bar">
             <p className="cfg-help">
               ⓘ Prellenan cada cotización, que guarda su copia con fecha y fuente. Publicar uno nuevo no
-              cambia cotizaciones existentes. USD y EUR llegan solos de Banxico (FIX) cada día hábil.
+              cambia cotizaciones existentes. USD, EUR, GBP y JPY llegan solos de Banxico y CHF del BCE cada
+              día hábil; todos se guardan como histórico.
             </p>
             <span className="sp" />
             <button type="button" className="secondary" onClick={() => void pullBanxico()}>

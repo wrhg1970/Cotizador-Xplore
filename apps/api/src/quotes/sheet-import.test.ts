@@ -63,7 +63,7 @@ describe('sheet importer helpers', () => {
         },
         { category: 'OTHER', description: 'Mal', quantity: '1', unitCost: '1', currency: 'EUR' },
         { category: 'PER_GROUP', description: 'Negativo', quantity: '1', unitCost: '-5', currency: 'EUR' },
-        { category: 'PER_GROUP', description: 'Moneda rara', quantity: '1', unitCost: '5', currency: 'JPY' },
+        { category: 'PER_GROUP', description: 'Moneda rara', quantity: '1', unitCost: '5', currency: 'BRL' },
       ],
       targetMarginRate: '1.5',
       itinerary: [

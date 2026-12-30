@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Banxico, type BanxicoRate, parseSie } from '../src/rates/banxico.js';
+import { type Banxico, type BanxicoRate, parseEcbChf, parseSie, RateSources } from '../src/rates/banxico.js';
 import { FakeOidc, loginAs, makeApp, makeOffice, makeUser, prisma, testEnv } from './helpers.js';
 
 // Built at runtime so secret scanners don't flag a test fixture.
@@ -62,6 +62,55 @@ describe('Banxico SIE parsing', () => {
       },
     ]);
     expect(parseSie({})).toEqual([]);
+  });
+
+  it('maps GBP and JPY to pesos per unit', () => {
+    const rates = parseSie({
+      bmx: {
+        series: [
+          { idSerie: 'SF46407', datos: [{ fecha: '30/12/2026', dato: '25.1234' }] },
+          { idSerie: 'SF46406', datos: [{ fecha: '30/12/2026', dato: '0.1275' }] },
+        ],
+      },
+    });
+    expect(rates.map((r) => [r.fromCurrency, r.rate])).toEqual([
+      ['GBP', '25.1234'],
+      ['JPY', '0.1275'],
+    ]);
+  });
+});
+
+describe('ECB cross for CHF', () => {
+  const xml = `<gesmes:Envelope><Cube><Cube time='2026-12-30'>
+    <Cube currency='USD' rate='1.0700'/><Cube currency='CHF' rate='0.9300'/><Cube currency='MXN' rate='21.2191'/>
+  </Cube></Cube></gesmes:Envelope>`;
+
+  it('publishes MXN per CHF with both inputs in the source', () => {
+    expect(parseEcbChf(xml)).toEqual([
+      {
+        fromCurrency: 'CHF',
+        toCurrency: 'MXN',
+        rate: '22.816237',
+        rateDate: '2026-12-30',
+        source: 'BCE cruce EUR/MXN 21.2191 ÷ EUR/CHF 0.9300',
+      },
+    ]);
+  });
+
+  it('publishes nothing when a value is missing', () => {
+    expect(parseEcbChf(xml.replace("currency='CHF'", "currency='XXX'"))).toEqual([]);
+    expect(parseEcbChf('')).toEqual([]);
+  });
+
+  it('one source down does not stop the others; all down throws', async () => {
+    const ok: Banxico = { latest: async () => parseEcbChf(xml) };
+    const down: Banxico = {
+      latest: async () => {
+        throw new Error('Banxico respondió 503');
+      },
+    };
+    expect((await new RateSources([down, ok]).latest()).map((r) => r.fromCurrency)).toEqual(['CHF']);
+    await expect(new RateSources([down, down]).latest()).rejects.toThrow('503');
   });
 });
 
