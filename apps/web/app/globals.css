@@ -191,6 +191,16 @@ a {
   background: rgba(255, 255, 255, 0.08);
   color: var(--on-ink);
 }
+.side-foot .foot-tip {
+  margin: 0 8px 4px 32px;
+  color: var(--side-text);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+.side-foot .foot-tip b {
+  color: #ffa723;
+  font-weight: 600;
+}
 .side-foot .foot-link .li {
   color: var(--side-icon);
 }

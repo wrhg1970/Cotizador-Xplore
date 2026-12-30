@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newItems } from '../app/WorkNotifier';
+import { iosNeedsInstall, newItems } from '../app/WorkNotifier';
 
 test('the app is installable: manifest opens on Mi trabajo, icons and service worker are served', async ({
   request,
@@ -21,4 +21,11 @@ test('notices only items that are new since the last check', () => {
   const first = newItems(data, null);
   expect(first.fresh).toEqual([]);
   expect(newItems({ ...data, tasks: [...data.tasks, t('c')] }, new Set(first.keys)).fresh).toEqual([t('c')]);
+});
+
+test('iPhone Safari is told to install the app first; installed or other browsers are not', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+  expect(iosNeedsInstall(iphone, false)).toBe(true);
+  expect(iosNeedsInstall(iphone, true)).toBe(false);
+  expect(iosNeedsInstall('Mozilla/5.0 (Windows NT 10.0) Chrome/131', false)).toBe(false);
 });
