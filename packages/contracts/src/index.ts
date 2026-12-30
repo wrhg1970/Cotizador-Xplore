@@ -7,7 +7,7 @@ z.config(es());
 /** Money travels as a decimal string in JSON (API_SPEC.md), never as a number. */
 export const DecimalString = z.string().regex(/^-?\d+(\.\d{1,6})?$/, 'Importe decimal inválido');
 
-export const CurrencyCode = z.enum(['MXN', 'USD', 'EUR', 'GBP', 'CAD', 'AUD']);
+export const CurrencyCode = z.enum(['MXN', 'USD', 'EUR', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD']);
 export type CurrencyCode = z.infer<typeof CurrencyCode>;
 
 export const Money = z.object({ amount: DecimalString, currency: CurrencyCode });

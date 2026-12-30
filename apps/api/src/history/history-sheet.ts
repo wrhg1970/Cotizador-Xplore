@@ -41,6 +41,12 @@ const CURRENCY: Record<string, CurrencyCode> = {
   LIBRA: 'GBP',
   LIBRAS: 'GBP',
   GBP: 'GBP',
+  FRANCO: 'CHF',
+  FRANCOS: 'CHF',
+  CHF: 'CHF',
+  YEN: 'JPY',
+  YENES: 'JPY',
+  JPY: 'JPY',
   CAD: 'CAD',
   AUD: 'AUD',
 };

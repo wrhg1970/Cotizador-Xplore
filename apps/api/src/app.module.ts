@@ -34,7 +34,7 @@ import { PaymentRemindersController } from './notify/payment-reminders.js';
 import { PUSH_SENDER, PushController, Pusher, type PushSender, VapidPushSender } from './notify/push.js';
 import { HttpWeTravel, type WeTravel, WETRAVEL } from './integrations/wetravel.js';
 import { HttpPixabay, STOCK_PHOTOS, type StockPhotos } from './integrations/pixabay.js';
-import { BANXICO, type Banxico, HttpBanxico } from './rates/banxico.js';
+import { BANXICO, type Banxico, HttpBanxico, HttpEcbChf, RateSources } from './rates/banxico.js';
 import { CronController } from './cron/cron.controller.js';
 import { SchoolsController } from './schools/schools.controller.js';
 import { SettingsController } from './alerts/alerts.controller.js';
@@ -64,7 +64,9 @@ export class AppModule {
               : 'mailto:cotizador@estudiantesembajadores.com',
           )
         : null);
-    const banxico = banxicoOverride ?? (env.BANXICO_TOKEN ? new HttpBanxico(env.BANXICO_TOKEN) : null);
+    const banxico =
+      banxicoOverride ??
+      (env.BANXICO_TOKEN ? new RateSources([new HttpBanxico(env.BANXICO_TOKEN), new HttpEcbChf()]) : null);
     const wetravel =
       wetravelOverride ??
       (env.WETRAVEL_API_KEY ? new HttpWeTravel(env.WETRAVEL_API_URL, env.WETRAVEL_API_KEY) : null);

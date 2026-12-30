@@ -91,6 +91,24 @@ export class OfficialRatesController {
     }));
   }
 
+  /** Every rate kept, newest first (the table is append-only), for the Histórico view. */
+  @Get('history')
+  async history(@CurrentUser() user: AuthUser) {
+    // shortcut: last 1,000 rows (~6 months of 6 pairs); add date filters when someone needs older ones.
+    const rows = await this.prisma.officialRate.findMany({
+      where: { agencyId: user.agencyId },
+      orderBy: [{ rateDate: 'desc' }, { createdAt: 'desc' }],
+      take: 1000,
+    });
+    return rows.map((r) => ({
+      fromCurrency: r.fromCurrency,
+      toCurrency: r.toCurrency,
+      rate: r.rate.toString(),
+      rateDate: day(r.rateDate),
+      source: r.source,
+    }));
+  }
+
   /** "Traer de Banxico" in Administración; the daily job calls the same refresh. */
   @Post('banxico')
   async fromBanxico(@CurrentUser() user: AuthUser, @Req() req: Request) {

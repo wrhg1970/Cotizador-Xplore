@@ -51,6 +51,16 @@ describe('official exchange rates', () => {
     expect(log.diff).toMatchObject({ rate: '20.39', fromCurrency: 'EUR' });
   });
 
+  it("lists the kept history newest first, only for the reader's agency", async () => {
+    const hist = (await ctx.http().get('/api/v1/official-rates/history').set('Cookie', quoter).expect(200))
+      .body as { rate: string; rateDate: string; fromCurrency: string }[];
+    const eur = hist
+      .filter((r) => r.fromCurrency === 'EUR' && r.rateDate === '2026-10-28')
+      .map((r) => r.rate);
+    expect(eur.slice(0, 2)).toEqual(['20.39', '20.1']);
+    await ctx.http().get('/api/v1/official-rates/history').expect(401);
+  });
+
   it('history is append-only in the database', async () => {
     await expect(prisma.officialRate.updateMany({ data: { source: 'x' } })).rejects.toThrow(/append-only/);
   });
@@ -63,7 +73,7 @@ describe('official exchange rates', () => {
     await post(sysadmin, rate('0')).expect(400);
     await post(sysadmin, rate('-1')).expect(400);
     await post(sysadmin, { ...rate('20'), toCurrency: 'EUR' }).expect(400);
-    await post(sysadmin, { ...rate('20'), toCurrency: 'JPY' }).expect(400);
+    await post(sysadmin, { ...rate('20'), toCurrency: 'BRL' }).expect(400);
     await post(sysadmin, { ...rate('20'), extra: 1 }).expect(400);
     await ctx.http().get('/api/v1/official-rates').expect(401);
   });
