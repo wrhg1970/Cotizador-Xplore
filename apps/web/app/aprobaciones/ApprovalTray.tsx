@@ -35,7 +35,7 @@ interface Row {
 }
 
 const statusText = (v: Row) =>
-  v.status === 'APPROVED' ? 'Aprobado' : `Pendiente · Firmas ${v.signatures}/${v.signaturesNeeded}`;
+  v.status === 'APPROVED' ? 'Aprobado' : `Pendiente\u2003Firmas ${v.signatures}/${v.signaturesNeeded}`;
 
 /** V2 "Bandeja central de aprobaciones": one row per scenario version in review or authorized. */
 export function ApprovalTray() {
@@ -182,14 +182,22 @@ export function ApprovalTray() {
           {rows.map((v) => (
             <article key={v.id} className="card wcard" aria-label={`${v.request.folio} ${v.scenarioName}`}>
               <div className="eyebrow">
-                {v.request.folio} · {v.preparedBy} ({v.request.officeName})
+                {v.request.folio}
+                {'\u2003'}
+                {v.preparedBy} ({v.request.officeName})
               </div>
               <h3>{group(v)}</h3>
               <div className="muted">{scenario(v)}</div>
               <div className="stagebar">
                 <span>
-                  {amount(v.price, v.currency)} / alumno · {amount(v.groupPrice, v.currency)}
-                  {v.marginRate !== undefined && <span className="ok"> · {rate(v.marginRate)}</span>}
+                  {amount(v.price, v.currency)} / alumno{'\u2003'}
+                  {amount(v.groupPrice, v.currency)}
+                  {v.marginRate !== undefined && (
+                    <span className="ok">
+                      {'\u2003'}
+                      {rate(v.marginRate)}
+                    </span>
+                  )}
                 </span>
                 <span className="badge">{statusText(v)}</span>
               </div>

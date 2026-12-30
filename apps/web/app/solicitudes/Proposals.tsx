@@ -42,7 +42,7 @@ export function Proposals({ requestId }: { requestId: string }) {
               <tr key={p.versionId}>
                 <td>
                   <Link href={`/cotizaciones/${p.versionId}/propuesta`}>
-                    {p.scenarioName} · v{p.number}
+                    {p.scenarioName} <span className="ver">v{p.number}</span>
                   </Link>
                 </td>
                 <td>{p.participants}</td>

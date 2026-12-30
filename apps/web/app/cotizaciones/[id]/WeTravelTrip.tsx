@@ -99,9 +99,12 @@ export function WeTravelTrip({
             <span className="muted">por estudiante</span>
           </span>
           <span className="muted">
-            {fmtDate(preview.startDate)} – {fmtDate(preview.endDate)} · {preview.maxPeople} cupos ·{' '}
-            {preview.deposit === null ? 'pago único' : `inscripción + ${preview.installments} pagos`} ·{' '}
-            {preview.photos} fotos · privado
+            {fmtDate(preview.startDate)} – {fmtDate(preview.endDate)}
+            {'\u2003'}
+            {preview.maxPeople} cupos{'\u2003'}
+            {preview.deposit === null ? 'pago único' : `inscripción + ${preview.installments} pagos`}
+            {'\u2003'}
+            {preview.photos} fotos{'\u2003'}privado
           </span>
           <details>
             <summary>Ver detalle</summary>
@@ -114,7 +117,7 @@ export function WeTravelTrip({
               <dd>
                 {preview.deposit === null
                   ? 'Pago único'
-                  : `Inscripción ${preview.currency} ${n(preview.deposit)} · ${preview.installments} pagos`}
+                  : `Inscripción ${preview.currency} ${n(preview.deposit)}\u2003${preview.installments} pagos`}
               </dd>
               <dt>Itinerario</dt>
               <dd>{preview.days} días</dd>

@@ -155,7 +155,7 @@ function SchoolList() {
   );
   const myOffices = offices
     .filter((o) => can(me, o.id, 'canCreate'))
-    .map((o) => [o.id, `${o.code} · ${o.name}`] as [string, string]);
+    .map((o) => [o.id, `${o.code}\u2003${o.name}`] as [string, string]);
 
   return (
     <>
@@ -243,8 +243,8 @@ function SchoolList() {
                   <th scope="row">
                     <Link href={href(s)}>{s.name}</Link>
                     <div className="wrap muted">
-                      {[place(s), s.taxId].filter(Boolean).join(' · ')}
-                      {!s.active && ' · inactivo'}
+                      {[place(s), s.taxId].filter(Boolean).join('\u2003')}
+                      {!s.active && '\u2003inactivo'}
                     </div>
                   </th>
                   <td>{s.kind ?? 'Colegio'}</td>
@@ -277,8 +277,10 @@ function SchoolList() {
           {rows.map((s) => (
             <article key={`${s.officeId}-${s.key}`} className="card wcard" aria-label={s.name}>
               <div className="eyebrow">
-                {s.kind ?? 'Colegio'} · {s.officeCode}
-                {place(s) && ` · ${place(s)}`}
+                {s.kind ?? 'Colegio'}
+                {'\u2003'}
+                {s.officeCode}
+                {place(s) && `\u2003${place(s)}`}
               </div>
               <h3>
                 <Link href={href(s)}>{s.name}</Link>
@@ -286,7 +288,9 @@ function SchoolList() {
               <div className="muted">{s.contact?.name ?? 'Sin contacto'}</div>
               <div className="stagebar">
                 <span>
-                  {s.requests} solicitudes · {s.won} vendidas · {pct(s.conversion)}
+                  {s.requests} solicitudes{'\u2003'}
+                  {s.won} vendidas{'\u2003'}
+                  {pct(s.conversion)}
                 </span>
                 <WissifyBadge id={s.wissifyId} />
               </div>
@@ -549,7 +553,7 @@ function SchoolDetail({ officeId, schoolKey }: { officeId: string; schoolKey: st
                       {t.acceptedBy && (
                         <span className="muted">
                           {' '}
-                          · aceptó {t.acceptedBy.signerName} ({t.acceptedBy.signerRole}),{' '}
+                          {'\u2003'}aceptó {t.acceptedBy.signerName} ({t.acceptedBy.signerRole}),{' '}
                           {fmtDateTime(t.acceptedBy.acceptedAt)}
                         </span>
                       )}

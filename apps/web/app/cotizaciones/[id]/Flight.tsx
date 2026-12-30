@@ -155,9 +155,9 @@ export function FlightPanel({
               <td className="num">{n(t.price)}</td>
             </tr>
             <tr className="accent">
-              <td>Utilidad aérea por estudiante · grupo</td>
+              <td>Utilidad aérea por estudiante / grupo</td>
               <td className="num">
-                {n(t.margin)} · {n(new D(t.margin).mul(draft.participants).toFixed(2))}
+                {n(t.margin)} / {n(new D(t.margin).mul(draft.participants).toFixed(2))}
               </td>
             </tr>
             {t.added ? (
@@ -169,9 +169,9 @@ export function FlightPanel({
               </tr>
             ) : (
               <tr>
-                <td>Precio del curso · avión aparte</td>
+                <td>Precio del curso / avión aparte</td>
                 <td className="num">
-                  {n(live.price)} {cur} · {n(t.price)} {t.currency}
+                  {n(live.price)} {cur} / {n(t.price)} {t.currency}
                 </td>
               </tr>
             )}

@@ -144,8 +144,12 @@ export default function HistoryPage() {
             {p && (
               <>
                 <p className="muted">
-                  {r.file} · {p.clientName ?? 'Sin cliente'} · {p.city ?? '¿?'} ({p.countryCode ?? '¿?'}) ·{' '}
-                  {p.departureDate ?? '¿?'} a {p.returnDate ?? '¿?'} · {p.options.length} opciones
+                  {r.file}
+                  {'\u2003'}
+                  {p.clientName ?? 'Sin cliente'}\u2003{p.city ?? '¿?'} ({p.countryCode ?? '¿?'}){'\u2003'}
+                  {p.departureDate ?? '¿?'} a {p.returnDate ?? '¿?'}
+                  {'\u2003'}
+                  {p.options.length} opciones
                 </p>
                 {missing.length > 0 && <p className="error">Falta en el Excel: {missing.join(', ')}.</p>}
                 {p.warnings.map((w) => (
@@ -165,7 +169,9 @@ export default function HistoryPage() {
                         <option value="">Elige…</option>
                         {offices.map((o) => (
                           <option key={o.id} value={o.id}>
-                            {o.code} · {o.name}
+                            {o.code}
+                            {'\u2003'}
+                            {o.name}
                           </option>
                         ))}
                       </select>

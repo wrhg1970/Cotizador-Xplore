@@ -72,12 +72,12 @@ type FilterKey = (typeof FILTERS)[number]['key'] | `STEP${1 | 2 | 3 | 4 | 5}`;
 
 const STAGE_LABEL = (r: CohortRow) =>
   r.status === 'WON'
-    ? '05 · Vendida'
+    ? '05. Vendida'
     : r.status === 'LOST'
       ? 'Perdida'
       : r.status === 'CANCELLED'
         ? 'Cancelada'
-        : `0${r.reached} · ${FUNNEL[r.reached - 1]!.name}${pendingApproval(r) ? ' (por aprobar)' : ''}`;
+        : `0${r.reached}. ${FUNNEL[r.reached - 1]!.name}${pendingApproval(r) ? ' (por aprobar)' : ''}`;
 
 // Display only: the API keeps exact decimals as strings.
 const money = new Intl.NumberFormat('es-MX', {
@@ -240,14 +240,15 @@ export function Panel({
               <div className="dx-big dx-money">{money.format(volume)}</div>
               <div className="muted">
                 Promedio por estudiante: {pricedStudents ? money.format(volume / pricedStudents) : '—'}
-                {live.length > priced.length && ` · ${live.length - priced.length} sin precio en MXN`}
+                {live.length > priced.length && `\u2003${live.length - priced.length} sin precio en MXN`}
               </div>
               <div className="dx-sub">Alumnos por tipo de programa</div>
               {programs.map((p) => (
                 <div key={p.name} className="dx-prog">
                   <span>{p.name}</span>
                   <span className="num">
-                    {p.students} alum. · {pctOf(p.students, students)}
+                    {p.students} alum.{'\u2003'}
+                    {pctOf(p.students, students)}
                   </span>
                   <span className="track">
                     <span className="fill" style={{ width: pctOf(p.students, students) }} />
@@ -321,7 +322,9 @@ export function Panel({
                     >
                       <span className={`dx-num n${i + 1}`}>0{i + 1}</span>
                       <span className="dx-step-name">
-                        <strong>{f.name}</strong> · {pctOf(rs.length, base)} del total
+                        <strong>{f.name}</strong>
+                        {'\u2003'}
+                        {pctOf(rs.length, base)} del total
                         <span className="muted">{f.about}</span>
                       </span>
                       <span className="dx-step-fig">
@@ -448,7 +451,7 @@ export function Panel({
                         <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
                           <strong>{r.clientName ?? r.groupName}</strong>
                           <div className="muted">
-                            {r.clientName ? `${r.groupName} · ` : ''}
+                            {r.clientName ? `${r.groupName}\u2003` : ''}
                             {r.program ?? 'Sin programa'}
                           </div>
                         </td>
@@ -623,7 +626,7 @@ function VolumeChart({ rows, showCommission }: { rows: CohortRow[]; showCommissi
                     height={Math.max(0, y(0) - y(v))}
                     rx={3}
                   >
-                    <title>{`${r.folio} · ${s.label}: ${r[s.key] ? money.format(v) : 'sin dato'}`}</title>
+                    <title>{`${r.folio}\u2003${s.label}: ${r[s.key] ? money.format(v) : 'sin dato'}`}</title>
                   </rect>
                 );
               })}
@@ -646,7 +649,7 @@ function VolumeChart({ rows, showCommission }: { rows: CohortRow[]; showCommissi
         {showCommission && (
           <>
             {' '}
-            · Comisión:{' '}
+            {'\u2003'}Comisión:{' '}
             <strong className="dx-money">{money.format(sum(top, (r) => num(r.commissionMxn)))}</strong>
           </>
         )}
@@ -675,7 +678,8 @@ function Trend({ rows, to }: { rows: CohortRow[]; to: string }) {
         {studs[peak]! > 0 && (
           <p className="muted">
             Semana pico: <strong>{weekFmt.format(new Date(`${weeks[peak]}T00:00:00Z`))}</strong> ({reqs[peak]}{' '}
-            sol. · {studs[peak]} alum.)
+            sol.{'\u2003'}
+            {studs[peak]} alum.)
           </p>
         )}
       </div>

@@ -38,7 +38,7 @@ export function Welcome({ me }: { me: Me }) {
   return (
     <dialog ref={dialog} className="welcome" aria-labelledby="welcome-title" onCancel={close}>
       <p className="muted">
-        Te damos la bienvenida, {me.name.split(/\s+/)[0]} · paso {step + 1} de {guides.length}
+        Te damos la bienvenida, {me.name.split(/\s+/)[0]}. Paso {step + 1} de {guides.length}
       </p>
       <h2 id="welcome-title">Como {g.title.toLowerCase()}</h2>
       <p>{g.summary}</p>

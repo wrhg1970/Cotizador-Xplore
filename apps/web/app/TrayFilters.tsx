@@ -28,7 +28,7 @@ export const matchesSearch = (q: string, texts: (string | null | undefined)[]) =
 
 /** Offices present in the rows, for the Oficina filter (value = office code). */
 export const officeOptions = (rows: { officeCode: string; officeName: string }[]) =>
-  [...new Map(rows.map((r) => [r.officeCode, `${r.officeCode} · ${r.officeName}`]))].sort((a, b) =>
+  [...new Map(rows.map((r) => [r.officeCode, `${r.officeCode}\u2003${r.officeName}`]))].sort((a, b) =>
     a[0].localeCompare(b[0]),
   );
 

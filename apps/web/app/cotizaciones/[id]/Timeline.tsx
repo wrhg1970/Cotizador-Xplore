@@ -81,7 +81,7 @@ export function describe(detail: unknown): string {
   if (typeof d.from === 'string' && typeof d.to === 'string') parts.push(`${d.from} → ${d.to}`);
   for (const k of ['reason', 'comment', 'recipients', 'name', 'fileName'])
     if (typeof d[k] === 'string') parts.push(String(d[k]));
-  return parts.join(' · ');
+  return parts.join('\u2003');
 }
 
 const dayFmt = new Intl.DateTimeFormat('es-MX', {
@@ -272,7 +272,11 @@ export function Timeline({ data, folio }: { data: TimelineData | null; folio: st
         [...days].map(([day, items]) => (
           <div key={day} className="tl-day">
             <h3>
-              {day} <span className="muted">· {items.length} eventos</span>
+              {day}{' '}
+              <span className="muted">
+                {'\u2003'}
+                {items.length} eventos
+              </span>
             </h3>
             <ol className="tl">
               {items.map((e) => (

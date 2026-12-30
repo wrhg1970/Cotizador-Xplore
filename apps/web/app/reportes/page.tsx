@@ -205,7 +205,8 @@ export default function ReportsPage() {
       <h1 style={{ marginBottom: 2 }}>Reportes</h1>
       <p className="muted" style={{ margin: 0 }}>
         Solicitudes, propuestas y ventas del periodo. Montos en MXN al tipo de cambio guardado en cada
-        cotización. También: <Link href="/tablero">reporte financiero (Excel)</Link> ·{' '}
+        cotización. También: <Link href="/tablero">reporte financiero (Excel)</Link>
+        {'\u2003'}
         <Link href="/bitacora">bitácora (CSV)</Link>
       </p>
       <div role="tablist" aria-label="Reportes" className="tabs rp-tabs">
@@ -253,7 +254,9 @@ export default function ReportsPage() {
             <option value="">Todas mis oficinas</option>
             {offices.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.code} · {o.name}
+                {o.code}
+                {'\u2003'}
+                {o.name}
               </option>
             ))}
           </select>
@@ -426,7 +429,7 @@ function General({
           <div key={label} className={inside ? 'card rp-kpi internal' : 'card rp-kpi'}>
             <div className="muted">
               {label}
-              {inside && <span className="rp-tag"> · interno</span>}
+              {inside && <span className="rp-tag">{'\u2003'}interno</span>}
             </div>
             <strong>{value}</strong>
             <small>{hint}</small>
@@ -455,12 +458,12 @@ function General({
           <Bars
             items={funnel.map(([label, k]) => {
               const v = rows.filter((r) => r.reached >= k).length;
-              return { label, parts: [v], value: `${v} · ${pct(v, rows.length)}` };
+              return { label, parts: [v], value: `${v}\u2003${pct(v, rows.length)}` };
             })}
           />
           {reasons.length > 0 && (
             <p className="muted rp-note">
-              Perdidas: {t.lost} ({reasons.map((r) => `${r.label} ${r.requests}`).join(' · ')})
+              Perdidas: {t.lost} ({reasons.map((r) => `${r.label} ${r.requests}`).join('\u2003')})
             </p>
           )}
         </section>
@@ -541,7 +544,7 @@ function Stacked({ groups }: { groups: Bucket[] }) {
           label: b.label,
           parts: PARTS.map((p) => b[p.key]),
           value: int.format(b.requests),
-          title: `${b.label}: ${b.won} vendidas · ${b.open} abiertas · ${b.lost} perdidas`,
+          title: `${b.label}: ${b.won} vendidas\u2003${b.open} abiertas\u2003${b.lost} perdidas`,
         }))}
       />
     </>
@@ -584,7 +587,7 @@ function Columns({ groups }: { groups: Bucket[] }) {
           const w = (bw * 0.7) / 2;
           return (
             <g key={g.key}>
-              <title>{`${g.label}: ${g.requests} solicitudes · ${g.won} vendidas`}</title>
+              <title>{`${g.label}: ${g.requests} solicitudes\u2003${g.won} vendidas`}</title>
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
               <rect
                 className="rp-open"

@@ -80,7 +80,7 @@ test('approvals list, Kanban by stage and integrations status', async ({ browser
   await expect(page.getByText('✓ Cotización aprobada')).toBeVisible();
   await page.goBack();
   await expect(card).toContainText('Estado: Aprobada');
-  await expect(card.getByRole('listitem')).toContainText('Aprobar (v1) por Aurora · Rentabilidad verificada');
+  await expect(card.getByRole('listitem')).toContainText('Aprobar (v1) por Aurora Rentabilidad verificada');
 
   await ctx.close();
 

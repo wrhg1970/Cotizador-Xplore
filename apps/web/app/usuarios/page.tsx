@@ -231,7 +231,9 @@ export default function UsersPage() {
           <aside className="card cfg-panel" aria-label={`Editar ${editUser.name}`}>
             <h2>{editUser.name}</h2>
             <p className="muted small">
-              {editUser.email} · {STATUS[editUser.status]}
+              {editUser.email}
+              {'\u2003'}
+              {STATUS[editUser.status]}
             </p>
             <fieldset className="plain" aria-label={`Privilegios de ${editUser.name}`}>
               <legend className="eyebrow">Privilegios</legend>

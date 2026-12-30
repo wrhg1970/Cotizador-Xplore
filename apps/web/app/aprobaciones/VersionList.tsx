@@ -91,7 +91,11 @@ export function VersionList({ status }: { status?: 'IN_REVIEW' | 'SENT' }) {
                 <Link href={`/solicitudes/${v.request.id}`}>{v.request.folio}</Link>
               </th>
               <td>
-                {v.request.groupName} <span className="muted">· {v.request.officeCode}</span>
+                {v.request.groupName}{' '}
+                <span className="muted">
+                  {'\u2003'}
+                  {v.request.officeCode}
+                </span>
               </td>
               <td>
                 <Link href={`/cotizaciones/${v.id}`}>{v.label}</Link>
@@ -121,7 +125,12 @@ export function VersionList({ status }: { status?: 'IN_REVIEW' | 'SENT' }) {
                 <>
                   <td>
                     {fmtDate(v.sentOn)}
-                    {v.channel && <span className="muted"> · {CHANNEL_LABEL[v.channel]}</span>}
+                    {v.channel && (
+                      <span className="muted">
+                        {'\u2003'}
+                        {CHANNEL_LABEL[v.channel]}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <span className="badge">{STATUS_LABEL[v.request.status]}</span>

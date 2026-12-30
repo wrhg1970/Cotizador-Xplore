@@ -40,17 +40,17 @@ test('advisor creates and submits; admin assigns; quoter sees it in Mis tareas',
   await adv.getByLabel('Correo del solicitante').fill('coord@colegio.example');
   // The draft is saved without leaving the wizard and gets its folio.
   await adv.getByRole('button', { name: 'Guardar borrador' }).click();
-  await expect(adv.getByRole('status')).toContainText(/Guardado · EE-\d{4}-/);
+  await expect(adv.getByRole('status')).toContainText(/Guardado: EE-\d{4}-/);
   await adv.getByRole('button', { name: 'Siguiente paso' }).click();
   await adv.getByLabel('Agregar a servicios incluidos').fill('Seguro médico');
   await adv.getByLabel('Agregar a servicios incluidos').press('Enter');
   await adv.getByRole('button', { name: 'Siguiente paso' }).click();
-  await expect(adv.getByLabel('Resumen')).toContainText('1 incluidos · 0 no incluidos');
+  await expect(adv.getByLabel('Resumen')).toContainText('1 incluidos 0 no incluidos');
   await adv.getByRole('button', { name: /Registrar solicitud \(EE-/ }).click();
 
   await expect(adv.getByRole('heading', { level: 1 })).toContainText('Verano Grupal UK 2027');
   await expect(adv.locator('.badge')).toHaveText('Por asignar');
-  const folio = (await adv.getByRole('heading', { level: 1 }).textContent())!.split(' · ')[0]!;
+  const folio = (await adv.getByRole('heading', { level: 1 }).textContent())!.split(/\s/)[0]!;
   expect(folio).toMatch(/^EE-\d{4}-/);
   await adv.getByRole('tab', { name: 'Datos del viaje' }).click();
   await expect(adv.getByText('5,150.00 GBP por participante')).toBeVisible();
@@ -74,7 +74,7 @@ test('advisor creates and submits; admin assigns; quoter sees it in Mis tareas',
   await adm.getByRole('button', { name: 'Asignar' }).click();
   await expect(adm.locator('.badge')).toHaveText('En cotización');
   await adm.getByRole('tab', { name: 'Bitácora' }).click();
-  await expect(adm.getByText('Asignó cotizador · Carlos Coordinador')).toBeVisible();
+  await expect(adm.getByText('Asignó cotizador Carlos Coordinador')).toBeVisible();
 
   // Quoter inbox
   const quoCtx = await browser.newContext();

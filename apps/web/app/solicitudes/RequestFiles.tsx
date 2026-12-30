@@ -94,7 +94,12 @@ export function RequestFiles({
                 {a.fileName}
               </a>{' '}
               <span className="muted">
-                · {kb(a.size)} · {a.uploadedBy.name} · {fmtDateTime(a.createdAt)}
+                {'\u2003'}
+                {kb(a.size)}
+                {'\u2003'}
+                {a.uploadedBy.name}
+                {'\u2003'}
+                {fmtDateTime(a.createdAt)}
               </span>{' '}
               {(canDeleteAny || a.uploadedBy.id === meId) && (
                 <button
